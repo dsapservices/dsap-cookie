@@ -1,0 +1,378 @@
+/*
+ * Cookie Banner, Ablauflogik.
+ *
+ * Grundregeln (Hausstandard):
+ * - Vor der Einwilligung geht keine Anfrage an einen fremden Server.
+ * - Ablehnen ist genauso leicht wie Zustimmen.
+ * - Nichts ist vorangekreuzt ausser Essenziell, und das ist gesperrt.
+ * - Schliessen ohne Entscheidung ist keine Einwilligung.
+ */
+( function () {
+	'use strict';
+
+	if ( typeof window.DSAPC === 'undefined' ) {
+		return;
+	}
+
+	var K = window.DSAPC;
+	var huelle = document.getElementById( 'zst' );
+	if ( ! huelle ) {
+		return;
+	}
+
+	var SCHLUESSEL = K.kuerzel + '_einwilligung';
+	var VERLAUF = K.kuerzel + '_einwilligung_verlauf';
+	var letzterFokus = null;
+
+	/* ---------- Speicher ---------- */
+
+	function lesen() {
+		try {
+			var roh = window.localStorage.getItem( SCHLUESSEL );
+			if ( ! roh ) {
+				return null;
+			}
+			var d = JSON.parse( roh );
+			// Andere Fassung der Dienstliste: alte Entscheidung gilt nicht mehr.
+			if ( d.fassung !== K.fassung ) {
+				return null;
+			}
+			// Abgelaufen.
+			if ( d.zeit && ( Date.now() - new Date( d.zeit ).getTime() ) > K.tage * 864e5 ) {
+				return null;
+			}
+			return d;
+		} catch ( e ) {
+			return null;
+		}
+	}
+
+	function schreiben( art, dienste ) {
+		var eintrag = {
+			fassung: K.fassung,
+			zeit: new Date().toISOString(),
+			art: art,
+			dienste: dienste,
+			kennung: kennung()
+		};
+		try {
+			window.localStorage.setItem( SCHLUESSEL, JSON.stringify( eintrag ) );
+			var v = [];
+			try {
+				v = JSON.parse( window.localStorage.getItem( VERLAUF ) || '[]' );
+			} catch ( e ) {
+				v = [];
+			}
+			v.unshift( eintrag );
+			window.localStorage.setItem( VERLAUF, JSON.stringify( v.slice( 0, 20 ) ) );
+		} catch ( e ) {
+			/* Gesperrter Speicher: alles laeuft weiter im Zustand nur essenziell. */
+		}
+		return eintrag;
+	}
+
+	function kennung() {
+		try {
+			var vorhanden = JSON.parse( window.localStorage.getItem( SCHLUESSEL ) || '{}' );
+			if ( vorhanden && vorhanden.kennung ) {
+				return vorhanden.kennung;
+			}
+		} catch ( e ) {}
+		if ( window.crypto && window.crypto.randomUUID ) {
+			return window.crypto.randomUUID();
+		}
+		return 'k-' + Date.now().toString( 36 ) + '-' + Math.random().toString( 36 ).slice( 2, 10 );
+	}
+
+	/* ---------- Wirkung ---------- */
+
+	function alleIds() {
+		return Object.keys( K.dienste );
+	}
+
+	function festeIds() {
+		return alleIds().filter( function ( id ) {
+			return K.dienste[ id ].fest;
+		} );
+	}
+
+	function anwenden( dienste ) {
+		document.documentElement.setAttribute( 'data-einwilligung', dienste.join( ' ' ) );
+
+		// Google Consent Mode v2 nachziehen.
+		var zustimmung = {};
+		dienste.forEach( function ( id ) {
+			( K.dienste[ id ] && K.dienste[ id ].consent || [] ).forEach( function ( signal ) {
+				zustimmung[ signal ] = 'granted';
+			} );
+		} );
+		if ( Object.keys( zustimmung ).length && typeof window.gtag === 'function' ) {
+			window.gtag( 'consent', 'update', zustimmung );
+		}
+
+		if ( dienste.indexOf( 'google-analytics' ) !== -1 ) {
+			googleTagLaden();
+		}
+
+		sperrenOeffnen( dienste );
+
+		document.dispatchEvent( new CustomEvent( 'einwilligung', { detail: dienste } ) );
+	}
+
+	var tagGeladen = false;
+	function googleTagLaden() {
+		if ( tagGeladen || ! K.messId ) {
+			return;
+		}
+		// Nur auf den freigegebenen Adressen, damit Vorschau und Test nicht zaehlen.
+		if ( K.liveHosts.length && K.liveHosts.indexOf( window.location.hostname ) === -1 ) {
+			return;
+		}
+		tagGeladen = true;
+		var s = document.createElement( 'script' );
+		s.async = true;
+		s.src = 'https://www.googletagmanager.com/gtag/js?id=' + encodeURIComponent( K.messId );
+		document.head.appendChild( s );
+		// Wichtig: arguments, nicht ein Array. Sonst verwirft Google jeden Befehl.
+		window.gtag( 'js', new Date() );
+		window.gtag( 'config', K.messId, { anonymize_ip: true } );
+	}
+
+	/* ---------- Gesperrte Inhalte ---------- */
+
+	function sperrenOeffnen( dienste ) {
+		document.querySelectorAll( '[data-sperre-dienst]' ).forEach( function ( feld ) {
+			if ( dienste.indexOf( feld.getAttribute( 'data-sperre-dienst' ) ) !== -1 ) {
+				sperreErsetzen( feld );
+			}
+		} );
+	}
+
+	function sperreErsetzen( feld ) {
+		var roh = feld.getAttribute( 'data-sperre-markup' );
+		var quelle = feld.getAttribute( 'data-sperre-quelle' );
+		if ( ! roh ) {
+			return;
+		}
+		var markup;
+		try {
+			markup = atob( roh ).replace( '%%QUELLE%%', quelle );
+		} catch ( e ) {
+			return;
+		}
+		var huelse = document.createElement( 'div' );
+		huelse.innerHTML = markup;
+		var neu = huelse.firstElementChild;
+		if ( neu && feld.parentNode ) {
+			feld.parentNode.replaceChild( neu, feld );
+		}
+	}
+
+	document.addEventListener( 'click', function ( e ) {
+		var knopf = e.target.closest( '[data-sperre-laden]' );
+		if ( ! knopf ) {
+			return;
+		}
+		var feld = knopf.closest( '[data-sperre-dienst]' );
+		if ( feld ) {
+			sperreErsetzen( feld );
+		}
+	} );
+
+	/* ---------- Nachweis ---------- */
+
+	function melden( eintrag ) {
+		if ( ! K.endpunkt ) {
+			return;
+		}
+		try {
+			fetch( K.endpunkt, {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( {
+					kennung: eintrag.kennung,
+					art: eintrag.art,
+					dienste: eintrag.dienste
+				} ),
+				keepalive: true
+			} ).catch( function () {} );
+		} catch ( e ) {
+			/* Scheitert das Senden, schliesst der Hinweis trotzdem. */
+		}
+	}
+
+	/* ---------- Fenster ---------- */
+
+	function oeffnen( ebene ) {
+		letzterFokus = document.activeElement;
+		huelle.hidden = false;
+		document.body.style.overflow = 'hidden';
+		zeigeEbene( ebene || 'start' );
+		verlaufZeichnen();
+		var titel = huelle.querySelector( '[data-ebene="' + ( ebene || 'start' ) + '"] .zst-titel' );
+		if ( titel ) {
+			titel.focus();
+		}
+	}
+
+	function schliessen() {
+		huelle.hidden = true;
+		document.body.style.overflow = '';
+		if ( letzterFokus && letzterFokus.focus ) {
+			letzterFokus.focus();
+		}
+	}
+
+	function zeigeEbene( name ) {
+		huelle.querySelectorAll( '[data-ebene]' ).forEach( function ( s ) {
+			s.hidden = s.getAttribute( 'data-ebene' ) !== name;
+		} );
+	}
+
+	function entscheiden( art, dienste ) {
+		var eintrag = schreiben( art, dienste );
+		anwenden( dienste );
+		melden( eintrag );
+		schliessen();
+	}
+
+	function gewaehlteDienste() {
+		var gewaehlt = festeIds();
+		huelle.querySelectorAll( '[data-dienst]' ).forEach( function ( kasten ) {
+			var id = kasten.getAttribute( 'data-dienst' );
+			if ( kasten.checked && gewaehlt.indexOf( id ) === -1 ) {
+				gewaehlt.push( id );
+			}
+		} );
+		return gewaehlt;
+	}
+
+	/* ---------- Bedienung ---------- */
+
+	huelle.addEventListener( 'click', function ( e ) {
+		var ziel = e.target.closest( '[data-zst]' );
+		if ( ! ziel ) {
+			return;
+		}
+		var was = ziel.getAttribute( 'data-zst' );
+
+		if ( 'alle' === was ) {
+			entscheiden( 'alle', alleIds() );
+		} else if ( 'essenziell' === was ) {
+			entscheiden( 'essenziell', festeIds() );
+		} else if ( 'speichern' === was ) {
+			entscheiden( 'auswahl', gewaehlteDienste() );
+		} else if ( 'details' === was ) {
+			zeigeEbene( 'details' );
+		} else if ( 'zurueck' === was ) {
+			zeigeEbene( 'start' );
+		} else if ( 'alle-waehlen' === was || 'alle-abwaehlen' === was ) {
+			var an = 'alle-waehlen' === was;
+			huelle.querySelectorAll( '[data-dienst]:not(:disabled), [data-gruppe]:not(:disabled)' ).forEach( function ( k ) {
+				k.checked = an;
+			} );
+		}
+	} );
+
+	// Gruppenschalter steuert die Dienste der Gruppe.
+	huelle.addEventListener( 'change', function ( e ) {
+		var gruppe = e.target.getAttribute && e.target.getAttribute( 'data-gruppe' );
+		if ( ! gruppe ) {
+			return;
+		}
+		huelle.querySelectorAll( '[data-dienst-gruppe="' + gruppe + '"]' ).forEach( function ( k ) {
+			if ( ! k.disabled ) {
+				k.checked = e.target.checked;
+			}
+		} );
+	} );
+
+	// Reiter
+	huelle.addEventListener( 'click', function ( e ) {
+		var reiter = e.target.closest( '[data-reiter]' );
+		if ( ! reiter ) {
+			return;
+		}
+		var name = reiter.getAttribute( 'data-reiter' );
+		huelle.querySelectorAll( '[data-reiter]' ).forEach( function ( r ) {
+			r.setAttribute( 'aria-selected', String( r === reiter ) );
+		} );
+		huelle.querySelectorAll( '[data-tafel]' ).forEach( function ( t ) {
+			t.hidden = t.getAttribute( 'data-tafel' ) !== name;
+		} );
+	} );
+
+	// Escape schliesst, gilt als "nur essenziell", nicht als Einwilligung.
+	document.addEventListener( 'keydown', function ( e ) {
+		if ( 'Escape' === e.key && ! huelle.hidden ) {
+			schliessen();
+		}
+		if ( 'Tab' === e.key && ! huelle.hidden ) {
+			fokusFangen( e );
+		}
+	} );
+
+	function fokusFangen( e ) {
+		var felder = huelle.querySelectorAll( 'button, [href], input:not(:disabled), select, textarea, [tabindex]:not([tabindex="-1"])' );
+		var sichtbar = Array.prototype.filter.call( felder, function ( f ) {
+			return f.offsetParent !== null;
+		} );
+		if ( ! sichtbar.length ) {
+			return;
+		}
+		var erstes = sichtbar[ 0 ];
+		var letztes = sichtbar[ sichtbar.length - 1 ];
+		if ( e.shiftKey && document.activeElement === erstes ) {
+			e.preventDefault();
+			letztes.focus();
+		} else if ( ! e.shiftKey && document.activeElement === letztes ) {
+			e.preventDefault();
+			erstes.focus();
+		}
+	}
+
+	// Symbol unten links und Fusszeilen-Knopf
+	document.addEventListener( 'click', function ( e ) {
+		if ( e.target.closest( '[data-zst-oeffnen]' ) ) {
+			e.preventDefault();
+			oeffnen( 'details' );
+		}
+	} );
+
+	function verlaufZeichnen() {
+		var feld = huelle.querySelector( '[data-zst-verlauf]' );
+		if ( ! feld ) {
+			return;
+		}
+		var v = [];
+		try {
+			v = JSON.parse( window.localStorage.getItem( VERLAUF ) || '[]' );
+		} catch ( e ) {
+			v = [];
+		}
+		if ( ! v.length ) {
+			return;
+		}
+		var zeilen = v.map( function ( e2 ) {
+			var d = new Date( e2.zeit );
+			return '<tr><td>' + d.toLocaleString( 'de-DE' ) + '</td><td>' + e2.art + '</td><td>' +
+				( e2.dienste || [] ).length + '</td></tr>';
+		} ).join( '' );
+		feld.innerHTML = '<p>Kennung: <code>' + ( v[ 0 ].kennung || '' ) + '</code></p>' +
+			'<table class="zst-tabelle"><thead><tr><th>Zeitpunkt</th><th>Auswahl</th><th>Dienste</th></tr></thead><tbody>' +
+			zeilen + '</tbody></table>';
+	}
+
+	/* ---------- Start ---------- */
+
+	var vorhanden = lesen();
+	if ( vorhanden ) {
+		anwenden( vorhanden.dienste || festeIds() );
+	} else {
+		anwenden( festeIds() );
+		// Auf Datenschutzerklaerung und Impressum nicht von selbst oeffnen.
+		if ( ! K.pflichtseite ) {
+			oeffnen( 'start' );
+		}
+	}
+} )();

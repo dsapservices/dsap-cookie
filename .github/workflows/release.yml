@@ -1,0 +1,63 @@
+name: Paket bauen und veröffentlichen
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  bauen:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: PHP bereitstellen
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+
+      - name: Prüfen
+        run: |
+          set -euo pipefail
+
+          # Jede PHP-Datei muss fehlerfrei einlesbar sein.
+          find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l
+
+          # Die Fassung im Plugin-Kopf muss zum Etikett passen, sonst bietet
+          # WordPress die Aktualisierung nie an.
+          ETIKETT="${GITHUB_REF_NAME#v}"
+          KOPF=$(grep -m1 '^ \* Version:' dsap-cookie.php | awk '{print $3}')
+          KONST=$(grep -m1 "define( 'DSAPC_VERSION'" dsap-cookie.php | sed -E "s/.*'([0-9.]+)'.*/\1/")
+          echo "Etikett=$ETIKETT Kopf=$KOPF Konstante=$KONST"
+          test "$ETIKETT" = "$KOPF"
+          test "$ETIKETT" = "$KONST"
+
+          # Pflichtdateien vorhanden.
+          test -f includes/class-dialog.php
+          test -f assets/css/dialog.css
+          test -f assets/js/dialog.js
+
+      - name: Paket schnüren
+        run: |
+          set -euo pipefail
+          mkdir -p bau/dsap-cookie
+          rsync -a --exclude '.git' --exclude '.github' --exclude '.gitignore' \
+                   --exclude 'bau' --exclude '.DS_Store' ./ bau/dsap-cookie/
+          cd bau
+          zip -rq "../dsap-cookie-${GITHUB_REF_NAME}.zip" dsap-cookie
+          cd ..
+          unzip -l "dsap-cookie-${GITHUB_REF_NAME}.zip" | head -20
+
+      - name: Veröffentlichen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dsap-cookie-${{ github.ref_name }}.zip
+          generate_release_notes: true

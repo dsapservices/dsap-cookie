@@ -1,0 +1,223 @@
+<?php
+/**
+ * Selbstaktualisierung über GitHub-Releases.
+ *
+ * WordPress fragt nur beim offiziellen Verzeichnis nach Aktualisierungen. Dieses
+ * Plugin steht dort nicht, also meldet es sich selbst. Es fragt zweimal täglich
+ * beim Repository nach der neuesten Veröffentlichung und trägt sie in die Liste
+ * der verfügbaren Aktualisierungen ein. Ab da übernimmt WordPress wie gewohnt.
+ *
+ * Gestaffelte Auslieferung: Eine neue Fassung erreicht Kundenseiten erst nach
+ * DSAPC_STAFFEL_TAGE Tagen. Unsere eigenen Seiten bekommen sie sofort, damit ein
+ * Fehler bei uns auffällt und nicht beim Kunden. Endet der Name der Veröffentlichung
+ * auf "SOFORT", entfällt die Wartezeit überall (für Sicherheitslücken).
+ *
+ * @package DSAPCookie
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Holt Aktualisierungen von GitHub.
+ */
+class DSAPC_Aktualisierung {
+
+	/**
+	 * Hängt sich in die Aktualisierungsprüfung ein.
+	 */
+	public static function start() {
+		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'pruefen' ) );
+		add_filter( 'plugins_api', array( __CLASS__, 'auskunft' ), 10, 3 );
+		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner_richten' ), 10, 4 );
+	}
+
+	/**
+	 * Fragt die neueste Veröffentlichung ab, höchstens alle zwölf Stunden.
+	 *
+	 * @return array<string,mixed>|false
+	 */
+	private static function release() {
+		$zwischen = get_transient( 'dsapc_release' );
+		if ( false !== $zwischen ) {
+			return $zwischen;
+		}
+
+		$antwort = wp_remote_get(
+			'https://api.github.com/repos/' . DSAPC_REPO . '/releases/latest',
+			array(
+				'timeout' => 12,
+				'headers' => array(
+					'Accept'     => 'application/vnd.github+json',
+					'User-Agent' => 'WordPress/' . get_bloginfo( 'version' ),
+				),
+			)
+		);
+
+		if ( is_wp_error( $antwort ) || 200 !== (int) wp_remote_retrieve_response_code( $antwort ) ) {
+			// Fehlschlag nur kurz merken, damit es sich von selbst erholt.
+			set_transient( 'dsapc_release', array(), HOUR_IN_SECONDS );
+			return array();
+		}
+
+		$daten = json_decode( wp_remote_retrieve_body( $antwort ), true );
+		if ( ! is_array( $daten ) || empty( $daten['tag_name'] ) ) {
+			set_transient( 'dsapc_release', array(), HOUR_IN_SECONDS );
+			return array();
+		}
+
+		$paket = '';
+		if ( ! empty( $daten['assets'] ) && is_array( $daten['assets'] ) ) {
+			foreach ( $daten['assets'] as $anhang ) {
+				if ( isset( $anhang['name'] ) && '.zip' === substr( $anhang['name'], -4 ) ) {
+					$paket = $anhang['browser_download_url'];
+					break;
+				}
+			}
+		}
+		if ( '' === $paket && ! empty( $daten['zipball_url'] ) ) {
+			$paket = $daten['zipball_url'];
+		}
+
+		$release = array(
+			'fassung'       => ltrim( (string) $daten['tag_name'], 'v' ),
+			'paket'         => $paket,
+			'zeit'          => isset( $daten['published_at'] ) ? strtotime( $daten['published_at'] ) : 0,
+			'sofort'        => isset( $daten['name'] ) && 1 === preg_match( '/SOFORT\s*$/', (string) $daten['name'] ),
+			'beschreibung'  => isset( $daten['body'] ) ? (string) $daten['body'] : '',
+		);
+
+		set_transient( 'dsapc_release', $release, 12 * HOUR_IN_SECONDS );
+		return $release;
+	}
+
+	/**
+	 * Prüft, ob diese Website eine unserer eigenen ist.
+	 *
+	 * @return bool
+	 */
+	private static function eigene_seite() {
+		$host = wp_parse_url( home_url(), PHP_URL_HOST );
+		return in_array( strtolower( (string) $host ), DSAPC_EIGENE_HOSTS, true );
+	}
+
+	/**
+	 * Darf diese Fassung auf dieser Website schon ankommen?
+	 *
+	 * @param array $release Angaben zur Veröffentlichung.
+	 * @return bool
+	 */
+	private static function freigegeben( $release ) {
+		if ( ! empty( $release['sofort'] ) || self::eigene_seite() ) {
+			return true;
+		}
+		if ( empty( $release['zeit'] ) ) {
+			return true;
+		}
+		return ( time() - (int) $release['zeit'] ) >= ( DSAPC_STAFFEL_TAGE * DAY_IN_SECONDS );
+	}
+
+	/**
+	 * Trägt eine verfügbare Aktualisierung ein.
+	 *
+	 * @param mixed $daten Der Aktualisierungs-Zwischenspeicher.
+	 * @return mixed
+	 */
+	public static function pruefen( $daten ) {
+		if ( ! is_object( $daten ) ) {
+			return $daten;
+		}
+
+		$release = self::release();
+		if ( empty( $release['fassung'] ) || empty( $release['paket'] ) ) {
+			return $daten;
+		}
+		if ( ! version_compare( $release['fassung'], DSAPC_VERSION, '>' ) ) {
+			return $daten;
+		}
+		if ( ! self::freigegeben( $release ) ) {
+			return $daten;
+		}
+
+		$basis = plugin_basename( DSAPC_DATEI );
+
+		$eintrag                 = new stdClass();
+		$eintrag->slug           = DSAPC_SLUG;
+		$eintrag->plugin         = $basis;
+		$eintrag->new_version    = $release['fassung'];
+		$eintrag->package        = $release['paket'];
+		$eintrag->url            = 'https://github.com/' . DSAPC_REPO;
+		$eintrag->tested         = get_bloginfo( 'version' );
+		$eintrag->requires_php   = '7.4';
+		$eintrag->icons          = array();
+
+		$daten->response[ $basis ] = $eintrag;
+		return $daten;
+	}
+
+	/**
+	 * Liefert die Angaben für das Hinweisfenster "Details ansehen".
+	 *
+	 * @param mixed  $ergebnis Bisheriges Ergebnis.
+	 * @param string $aktion   Angefragte Aktion.
+	 * @param object $argumente Argumente.
+	 * @return mixed
+	 */
+	public static function auskunft( $ergebnis, $aktion, $argumente ) {
+		if ( 'plugin_information' !== $aktion ) {
+			return $ergebnis;
+		}
+		if ( ! isset( $argumente->slug ) || DSAPC_SLUG !== $argumente->slug ) {
+			return $ergebnis;
+		}
+
+		$release = self::release();
+
+		$info                = new stdClass();
+		$info->name          = __( 'Cookie Banner', 'dsap-cookie' );
+		$info->slug          = DSAPC_SLUG;
+		$info->version       = ! empty( $release['fassung'] ) ? $release['fassung'] : DSAPC_VERSION;
+		$info->author        = 'Digital Solutions for Analog Problems';
+		$info->homepage      = 'https://github.com/' . DSAPC_REPO;
+		$info->requires      = '6.0';
+		$info->requires_php  = '7.4';
+		$info->download_link = ! empty( $release['paket'] ) ? $release['paket'] : '';
+		$info->sections      = array(
+			'description' => __( 'Einwilligungs-Hinweis nach DSGVO für Kundenwebsites.', 'dsap-cookie' ),
+			'changelog'   => ! empty( $release['beschreibung'] ) ? wp_kses_post( $release['beschreibung'] ) : '',
+		);
+
+		return $info;
+	}
+
+	/**
+	 * Benennt den entpackten Ordner richtig.
+	 *
+	 * GitHub packt den Inhalt in einen Ordner mit Fassungsnummer im Namen.
+	 * WordPress würde daraus ein zweites, fremdes Plugin machen. Deshalb wird der
+	 * Ordner vor der Installation auf den Plugin-Namen zurückgesetzt.
+	 *
+	 * @param string $quelle      Entpackter Ordner.
+	 * @param string $entfernt    Entferntes Verzeichnis.
+	 * @param object $aktualisierer Der Aktualisierer.
+	 * @param array  $zusatz      Zusatzangaben.
+	 * @return string|WP_Error
+	 */
+	public static function ordner_richten( $quelle, $entfernt, $aktualisierer, $zusatz = array() ) {
+		global $wp_filesystem;
+
+		if ( empty( $zusatz['plugin'] ) || plugin_basename( DSAPC_DATEI ) !== $zusatz['plugin'] ) {
+			return $quelle;
+		}
+
+		$ziel = trailingslashit( dirname( $quelle ) ) . DSAPC_SLUG;
+		if ( trailingslashit( $quelle ) === trailingslashit( $ziel ) ) {
+			return $quelle;
+		}
+
+		if ( $wp_filesystem && $wp_filesystem->move( $quelle, $ziel, true ) ) {
+			return trailingslashit( $ziel );
+		}
+
+		return $quelle;
+	}
+}
