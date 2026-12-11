@@ -37,6 +37,20 @@ class DSAPC_Aktualisierung {
 	 * @return array<string,mixed>|false
 	 */
 	private static function release() {
+		/*
+		 * Drueckt jemand auf der Aktualisierungsseite "Erneut pruefen", loescht
+		 * WordPress seinen eigenen Zwischenspeicher. Unserer muss dann mit weg,
+		 * sonst antworten wir weiter aus dem alten Stand und es erscheint keine
+		 * Aktualisierung. Genau das ist am 11.12.2026 auf makler-viechtach.de
+		 * passiert: Die Seite hielt bis zu 12 Stunden an der Fassung fest, die
+		 * beim Installieren aktuell war.
+		 */
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$erzwungen = isset( $_GET['force-check'] ) || ( defined( 'WP_CLI' ) && WP_CLI );
+		if ( $erzwungen ) {
+			delete_transient( 'dsapc_release' );
+		}
+
 		$zwischen = get_transient( 'dsapc_release' );
 		if ( false !== $zwischen ) {
 			return $zwischen;
@@ -96,7 +110,9 @@ class DSAPC_Aktualisierung {
 		);
 
 		self::merken( 'ok', $release['fassung'] );
-		set_transient( 'dsapc_release', $release, 12 * HOUR_IN_SECONDS );
+		// Zwei Stunden statt zwoelf: so taucht eine neue Fassung auch dann von
+		// selbst auf, wenn niemand auf "Erneut pruefen" drueckt.
+		set_transient( 'dsapc_release', $release, 2 * HOUR_IN_SECONDS );
 		return $release;
 	}
 
