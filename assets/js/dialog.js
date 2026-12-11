@@ -280,6 +280,7 @@
 		huelle.hidden = false;
 		document.body.style.overflow = 'hidden';
 		zeigeEbene( ebene || 'start' );
+		kaestchenSetzen();
 		verlaufZeichnen();
 		var titel = huelle.querySelector( '[data-ebene="' + ( ebene || 'start' ) + '"] .zst-titel' );
 		if ( titel ) {
@@ -293,6 +294,43 @@
 		if ( letzterFokus && letzterFokus.focus ) {
 			letzterFokus.focus();
 		}
+	}
+
+	/*
+	 * Setzt die Kaestchen auf den Stand der gespeicherten Entscheidung.
+	 *
+	 * ⛔ Ohne das standen Statistik und Marketing beim Wiederoeffnen auf leer,
+	 * obwohl der Besucher vorher "Alle akzeptieren" gedrueckt hatte. Das sieht
+	 * aus, als waere nichts gespeichert worden, und wer dann auf "Auswahl
+	 * speichern" drueckt, widerruft seine Einwilligung aus Versehen.
+	 * Gefunden am 11.12.2026 auf makler-viechtach.de.
+	 */
+	function kaestchenSetzen() {
+		var gespeichert = lesen();
+		var aktiv = gespeichert && gespeichert.dienste ? gespeichert.dienste : festeIds();
+
+		huelle.querySelectorAll( '[data-dienst]' ).forEach( function ( k ) {
+			if ( k.disabled ) {
+				return;
+			}
+			k.checked = aktiv.indexOf( k.getAttribute( 'data-dienst' ) ) !== -1;
+		} );
+
+		// Eine Gruppe ist angehakt, wenn alle ihre Dienste zugelassen sind.
+		huelle.querySelectorAll( '[data-gruppe]' ).forEach( function ( g ) {
+			if ( g.disabled ) {
+				return;
+			}
+			var gruppe = g.getAttribute( 'data-gruppe' );
+			var kinder = huelle.querySelectorAll( '[data-dienst-gruppe="' + gruppe + '"]' );
+			var alleAn = kinder.length > 0;
+			kinder.forEach( function ( k ) {
+				if ( ! k.checked ) {
+					alleAn = false;
+				}
+			} );
+			g.checked = alleAn;
+		} );
 	}
 
 	function zeigeEbene( name ) {
