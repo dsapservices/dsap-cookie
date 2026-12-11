@@ -86,8 +86,37 @@ class DSAPC_Aktualisierung {
 		// Aktualisierer nichts zum Einspielen.
 		wp_update_plugins();
 
+		$basis     = plugin_basename( DSAPC_DATEI );
+		$war_aktiv = is_plugin_active( $basis );
+
 		$aktualisierer = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
-		$ergebnis      = $aktualisierer->upgrade( plugin_basename( DSAPC_DATEI ) );
+		$ergebnis      = $aktualisierer->upgrade( $basis );
+
+		/*
+		 * ⛔⛔ WordPress schaltet ein Plugin VOR der Aktualisierung ab
+		 * (deactivate_plugin_before_upgrade) und schaltet es danach NICHT von
+		 * selbst wieder ein. Im normalen Weg ueber die Plugin-Seite erledigt
+		 * das die Oberflaeche. Bei der automatischen Variante, die hier
+		 * verwendet wird, passiert es nicht.
+		 *
+		 * Folge am 11.12.2026 auf makler-viechtach.de: Nach dem Klick auf
+		 * "Jetzt aktualisieren" war das Plugin aus, und auf der Website
+		 * erschien gar kein Hinweis mehr. Simone: "Bei einer Aktualisierung
+		 * des Plugins darf es nicht deaktiviert werden."
+		 *
+		 * Deshalb wird der Zustand vorher gemerkt und danach wiederhergestellt.
+		 * Leise, damit die Aktivierungsroutine nicht mit dem alten Code laeuft,
+		 * der zu diesem Zeitpunkt noch im Speicher steht.
+		 */
+		if ( $war_aktiv && ! is_plugin_active( $basis ) ) {
+			activate_plugin( $basis, '', false, true );
+		}
+
+		// Nach dem Austausch der Dateien muss der Seiten-Zwischenspeicher weg,
+		// sonst sehen Besucher weiter die alte Fassung.
+		if ( class_exists( 'DSAPC_Cache' ) ) {
+			DSAPC_Cache::leeren();
+		}
 
 		$erfolg = ( true === $ergebnis );
 		update_option(
@@ -102,14 +131,18 @@ class DSAPC_Aktualisierung {
 		);
 
 		if ( $erfolg ) {
+			// Gegenprobe: Das Plugin muss danach eingeschaltet sein.
+			$laeuft = is_plugin_active( $basis );
 			return array(
-				'lage' => 'erfolg',
-				'text' => sprintf(
-					/* translators: 1: alte Fassung, 2: neue Fassung. */
-					__( 'Aktualisiert von %1$s auf %2$s.', 'dsap-cookie' ),
-					DSAPC_VERSION,
-					$release['fassung']
-				),
+				'lage' => $laeuft ? 'erfolg' : 'fehler',
+				'text' => $laeuft
+					? sprintf(
+						/* translators: 1: alte Fassung, 2: neue Fassung. */
+						__( 'Aktualisiert von %1$s auf %2$s. Das Plugin ist eingeschaltet.', 'dsap-cookie' ),
+						DSAPC_VERSION,
+						$release['fassung']
+					)
+					: __( 'Die neue Fassung wurde eingespielt, das Plugin konnte aber nicht wieder eingeschaltet werden. Bitte unter Plugins von Hand aktivieren.', 'dsap-cookie' ),
 			);
 		}
 
