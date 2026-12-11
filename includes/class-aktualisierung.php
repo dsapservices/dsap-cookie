@@ -51,8 +51,29 @@ class DSAPC_Aktualisierung {
 		if ( ! is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
 			return;
 		}
+
+		/*
+		 * Auf den Seiten, auf denen man nach Aktualisierungen sieht, wird IMMER
+		 * nachgefragt, ohne Wartezeit.
+		 *
+		 * ⛔ Grund: In 1.8.0 galt die Wartezeit auch hier. Sie lief einmal
+		 * direkt nach der Installation, danach sechs Stunden nicht mehr. In
+		 * genau diesem Fenster erschienen 1.9.0 und 1.10.0, und auf der
+		 * Plugin-Seite stand weiter nichts. Die eigene Sperre hat die
+		 * Aktualisierung verhindert, die sie ausliefern sollte
+		 * (Simone, 11.12.2026).
+		 */
+		$bildschirm = isset( $GLOBALS['pagenow'] ) ? $GLOBALS['pagenow'] : '';
+		if ( in_array( $bildschirm, array( 'plugins.php', 'update-core.php', 'options-general.php' ), true ) ) {
+			delete_transient( 'dsapc_release' );
+			delete_site_transient( 'update_plugins' );
+			update_option( 'dsapc_letzte_anstossung', time(), false );
+			return;
+		}
+
+		// Überall sonst höchstens stündlich, damit es nicht bremst.
 		$letzte = (int) get_option( 'dsapc_letzte_anstossung', 0 );
-		if ( ( time() - $letzte ) < 6 * HOUR_IN_SECONDS ) {
+		if ( ( time() - $letzte ) < HOUR_IN_SECONDS ) {
 			return;
 		}
 		update_option( 'dsapc_letzte_anstossung', time(), false );
