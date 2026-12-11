@@ -210,6 +210,7 @@ class DSAPC_Dialog {
 					 * unten in der Fusszeile.
 					 */
 					?>
+					<div class="zst-text">
 					<p class="zst-einleitung"><?php esc_html_e( 'Wir holen Ihre Einwilligung ein, bevor Dienste geladen werden, die personenbezogene Daten verarbeiten.', 'dsap-cookie' ); ?></p>
 
 					<p><?php esc_html_e( 'Wir verwenden Cookies und ähnliche Technologien auf dieser Website. Einige davon sind für den Betrieb notwendig, andere helfen uns, die Website und Ihre Erfahrung zu verbessern. Dabei können personenbezogene Daten verarbeitet werden, zum Beispiel Ihre IP-Adresse. Ihre Einwilligung ist freiwillig, für die Nutzung dieser Website nicht erforderlich und jederzeit widerrufbar. Wenn Sie unter 16 Jahre alt sind, fragen Sie bitte Ihre Eltern oder Erziehungsberechtigten um Erlaubnis. Bitte beachten Sie, dass je nach Ihrer Auswahl möglicherweise nicht alle Funktionen der Website zur Verfügung stehen.', 'dsap-cookie' ); ?></p>
@@ -238,6 +239,7 @@ class DSAPC_Dialog {
 					// gross und in derselben Farbe, siehe Hinweis in dialog.css.
 					$neben = DSAPC_Einstellungen::holen( 'akzept_hervorheben', true ) ? ' zst-knopf--neben' : '';
 					?>
+					</div><?php // Ende zst-text. Alles danach bleibt immer sichtbar. ?>
 					<div class="zst-knopfreihe">
 						<?php if ( DSAPC_Einstellungen::holen( 'einstieg_gruppen', false ) ) : ?>
 							<button type="button" class="zst-knopf<?php echo esc_attr( $neben ); ?>" data-zst="speichern"><?php esc_html_e( 'Einwilligung speichern', 'dsap-cookie' ); ?></button>
@@ -269,6 +271,7 @@ class DSAPC_Dialog {
 						<button type="button" role="tab" data-reiter="verlauf" aria-selected="false"><?php esc_html_e( 'Einwilligung-Historie', 'dsap-cookie' ); ?></button>
 					</div>
 
+					<div class="zst-text">
 					<div class="zst-inhalt" data-tafel="gruppen">
 						<p class="zst-aktionen">
 							<button type="button" class="zst-textknopf" data-zst="alle-waehlen"><?php esc_html_e( 'Alle auswählen', 'dsap-cookie' ); ?></button>
@@ -348,6 +351,7 @@ class DSAPC_Dialog {
 					<div class="zst-inhalt" data-tafel="verlauf" hidden>
 						<div data-zst-verlauf><p><?php esc_html_e( 'Noch keine Entscheidung gespeichert.', 'dsap-cookie' ); ?></p></div>
 					</div>
+					</div><?php // Ende zst-text der zweiten Ebene. ?>
 
 					<div class="zst-knopfreihe">
 						<button type="button" class="zst-knopf<?php echo esc_attr( $neben ); ?>" data-zst="speichern"><?php esc_html_e( 'Auswahl speichern', 'dsap-cookie' ); ?></button>

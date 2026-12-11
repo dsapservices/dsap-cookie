@@ -31,27 +31,20 @@ class DSAPC_Aktualisierung {
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner_richten' ), 10, 4 );
 		add_action( 'admin_init', array( __CLASS__, 'nachfragen_anstossen' ) );
 
-		// Eigene Zeitsteuerung, damit die Aktualisierung von selbst eingespielt
-		// wird und nicht erst beim naechsten Durchlauf von WordPress.
-		add_filter( 'cron_schedules', array( __CLASS__, 'takt' ) );
-		add_action( 'dsapc_selbst_aktualisieren', array( __CLASS__, 'selbst_aktualisieren' ) );
-		if ( ! wp_next_scheduled( 'dsapc_selbst_aktualisieren' ) ) {
-			wp_schedule_event( time() + 60, 'dsapc_stuendlich', 'dsapc_selbst_aktualisieren' );
+		/*
+		 * ⛔ Keine eigene Zeitsteuerung. Simone, 11.12.2026: "Ich will keine
+		 * stündliche Zeitsteuerung. Ich will eine Aktualisierung, die ich
+		 * manuell anstoßen kann, während wir an dem Plugin arbeiten."
+		 * Deshalb gibt es den Knopf "Jetzt aktualisieren" in den Einstellungen,
+		 * der selbst_aktualisieren() sofort ausfuehrt. Zusaetzlich greift
+		 * weiterhin die normale Automatik von WordPress.
+		 *
+		 * Eine Fassung vor 1.14.0 hatte hier eine stuendliche Aufgabe
+		 * eingeplant. Die wird beim Start wieder entfernt.
+		 */
+		if ( wp_next_scheduled( 'dsapc_selbst_aktualisieren' ) ) {
+			wp_clear_scheduled_hook( 'dsapc_selbst_aktualisieren' );
 		}
-	}
-
-	/**
-	 * Ergaenzt einen stuendlichen Takt.
-	 *
-	 * @param array $takte Vorhandene Takte.
-	 * @return array
-	 */
-	public static function takt( $takte ) {
-		$takte['dsapc_stuendlich'] = array(
-			'interval' => HOUR_IN_SECONDS,
-			'display'  => __( 'Stündlich (Cookie Banner)', 'dsap-cookie' ),
-		);
-		return $takte;
 	}
 
 	/**
@@ -68,13 +61,20 @@ class DSAPC_Aktualisierung {
 	public static function selbst_aktualisieren() {
 		$release = self::jetzt_pruefen();
 		if ( empty( $release['fassung'] ) || empty( $release['paket'] ) ) {
-			return;
+			return array( 'lage' => 'fehler', 'text' => __( 'GitHub ist nicht erreichbar oder liefert kein Paket.', 'dsap-cookie' ) );
 		}
 		if ( ! version_compare( $release['fassung'], DSAPC_VERSION, '>' ) ) {
-			return;
+			return array(
+				'lage' => 'aktuell',
+				'text' => sprintf(
+					/* translators: %s: Fassungsnummer. */
+					__( 'Es läuft bereits die neueste Fassung (%s).', 'dsap-cookie' ),
+					DSAPC_VERSION
+				),
+			);
 		}
 		if ( ! self::freigegeben( $release ) ) {
-			return;
+			return array( 'lage' => 'wartet', 'text' => __( 'Eine neue Fassung liegt vor, wird für diese Website aber noch zurückgehalten.', 'dsap-cookie' ) );
 		}
 
 		require_once ABSPATH . 'wp-admin/includes/file.php';
@@ -89,15 +89,39 @@ class DSAPC_Aktualisierung {
 		$aktualisierer = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
 		$ergebnis      = $aktualisierer->upgrade( plugin_basename( DSAPC_DATEI ) );
 
+		$erfolg = ( true === $ergebnis );
 		update_option(
 			'dsapc_letzte_selbstaktualisierung',
 			array(
-				'zeit'    => time(),
-				'von'     => DSAPC_VERSION,
-				'auf'     => $release['fassung'],
-				'erfolg'  => ( true === $ergebnis ),
+				'zeit'   => time(),
+				'von'    => DSAPC_VERSION,
+				'auf'    => $release['fassung'],
+				'erfolg' => $erfolg,
 			),
 			false
+		);
+
+		if ( $erfolg ) {
+			return array(
+				'lage' => 'erfolg',
+				'text' => sprintf(
+					/* translators: 1: alte Fassung, 2: neue Fassung. */
+					__( 'Aktualisiert von %1$s auf %2$s.', 'dsap-cookie' ),
+					DSAPC_VERSION,
+					$release['fassung']
+				),
+			);
+		}
+
+		$grund = is_wp_error( $ergebnis ) ? $ergebnis->get_error_message() : __( 'unbekannter Grund', 'dsap-cookie' );
+		return array(
+			'lage' => 'fehler',
+			'text' => sprintf(
+				/* translators: 1: Fassungsnummer, 2: Fehlertext. */
+				__( 'Fassung %1$s konnte nicht eingespielt werden: %2$s', 'dsap-cookie' ),
+				$release['fassung'],
+				$grund
+			),
 		);
 	}
 

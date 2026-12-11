@@ -505,9 +505,36 @@ class DSAPC_Einstellungen {
 			<hr>
 			<h2><?php esc_html_e( 'Selbstaktualisierung', 'dsap-cookie' ); ?></h2>
 			<?php
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( isset( $_GET['dsapc_pruefen'] ) && check_admin_referer( 'dsapc_pruefen' ) ) {
 				DSAPC_Aktualisierung::jetzt_pruefen();
 			}
+
+			/*
+			 * Knopf, der die neueste Fassung sofort holt und einspielt.
+			 * Simone, 11.12.2026: "Ich will eine Aktualisierung, die ich manuell
+			 * anstoßen kann, während wir an dem Plugin arbeiten."
+			 */
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			if ( isset( $_GET['dsapc_jetzt'] ) && check_admin_referer( 'dsapc_jetzt' ) ) {
+				$erg = DSAPC_Aktualisierung::selbst_aktualisieren();
+				$art = 'erfolg' === $erg['lage'] ? 'success' : ( 'fehler' === $erg['lage'] ? 'error' : 'warning' );
+				echo '<div class="notice notice-' . esc_attr( $art ) . ' inline"><p><strong>'
+					. esc_html( $erg['text'] ) . '</strong>';
+				if ( 'erfolg' === $erg['lage'] ) {
+					echo ' ' . esc_html__( 'Diese Seite einmal neu laden, dann steht die neue Fassung unten.', 'dsap-cookie' );
+				}
+				echo '</p></div>';
+			}
+			$jetztknopf = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_jetzt=1' ), 'dsapc_jetzt' );
+			?>
+			<p>
+				<a href="<?php echo esc_url( $jetztknopf ); ?>" class="button button-primary button-hero"><?php esc_html_e( 'Jetzt auf die neueste Fassung aktualisieren', 'dsap-cookie' ); ?></a>
+			</p>
+			<p class="description">
+				<?php esc_html_e( 'Holt die neueste Fassung von GitHub und spielt sie sofort ein. Kein Umweg über die Plugin-Seite, kein Warten, kein Hochladen.', 'dsap-cookie' ); ?>
+			</p>
+			<?php
 			$st     = DSAPC_Aktualisierung::status();
 			$knopf  = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_pruefen=1' ), 'dsapc_pruefen' );
 			$ok     = 'ok' === $st['lage'];

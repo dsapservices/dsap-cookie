@@ -33,12 +33,24 @@
 	background: rgba(0, 0, 0, .55);
 }
 
+/*
+ * Auf dem Handy darf das Fenster nicht den ganzen Bildschirm ausfuellen und
+ * oben und unten andocken (Simone, 11.12.2026). Es behaelt aussen Abstand,
+ * der Text in der Mitte scrollt, und die Knoepfe bleiben IMMER sichtbar.
+ *
+ * Dafuer ist das Fenster eine Spalte: Kopf fest, .zst-text scrollt,
+ * Knopfreihe und Fusszeile fest. dvh statt vh, weil die Adressleiste mobiler
+ * Browser sonst einen Teil verdeckt.
+ */
 .zst-fenster {
 	position: relative;
+	display: flex;
+	flex-direction: column;
 	width: 100%;
 	max-width: 720px;
-	max-height: calc(100vh - 32px);
-	overflow-y: auto;
+	max-height: calc(100vh - 48px);
+	max-height: calc(100dvh - 48px);
+	overflow: hidden;
 	background: var(--zst-hell, #fff);
 	color: var(--zst-dunkel, #151618);
 	border-radius: 14px;
@@ -52,6 +64,30 @@
 	font-size: 14px;
 	line-height: 1.55;
 }
+
+/* Die Ebene ist ebenfalls eine Spalte, sonst greift die Scroll-Aufteilung nicht. */
+.zst-ebene {
+	display: flex;
+	flex-direction: column;
+	min-height: 0;
+	max-height: 100%;
+}
+.zst-ebene[hidden] { display: none; }
+
+/* Nur dieser Teil scrollt. Alles andere bleibt stehen. */
+.zst-text {
+	flex: 1 1 auto;
+	min-height: 0;
+	overflow-y: auto;
+	-webkit-overflow-scrolling: touch;
+	overscroll-behavior: contain;
+}
+
+/* Knoepfe, Textknopf und Fusszeile schrumpfen nie weg. */
+.zst-knopfreihe,
+.zst-fuss,
+.zst-ebene > .zst-textknopf,
+.zst-reiter { flex: 0 0 auto; }
 
 .zst-logo { max-width: 140px; height: auto; margin-bottom: 14px; }
 
@@ -256,8 +292,17 @@
 .zst-sperre-fuss { margin: 0; }
 
 @media (max-width: 560px) {
-	.zst-fenster { padding: 20px; border-radius: 12px; }
+	/* Abstand zum Rand des Handys, oben wie unten. */
+	.zst-huelle { padding: 14px; }
+	.zst-fenster {
+		padding: 18px;
+		border-radius: 12px;
+		max-height: calc(100vh - 28px);
+		max-height: calc(100dvh - 28px);
+	}
 	.zst-knopf { flex: 1 1 100%; }
+	.zst-knopfreihe { margin: 14px 0 8px; gap: 8px; }
+	.zst-titel { font-size: 20px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
