@@ -32,19 +32,74 @@ class DSAPC_Aktualisierung {
 		add_action( 'admin_init', array( __CLASS__, 'nachfragen_anstossen' ) );
 
 		/*
-		 * ⛔ Keine eigene Zeitsteuerung. Simone, 11.12.2026: "Ich will keine
-		 * stündliche Zeitsteuerung. Ich will eine Aktualisierung, die ich
-		 * manuell anstoßen kann, während wir an dem Plugin arbeiten."
-		 * Deshalb gibt es den Knopf "Jetzt aktualisieren" in den Einstellungen,
-		 * der selbst_aktualisieren() sofort ausfuehrt. Zusaetzlich greift
-		 * weiterhin die normale Automatik von WordPress.
+		 * ⛔⛔ Das Plugin darf nach einer Aktualisierung NIEMALS ausgeschaltet
+		 * bleiben. Sonst steht die Kundenwebsite ohne Einwilligungs-Hinweis da.
+		 * Simone, 11.12.2026: "Du sollst das Cookie-Banner niemals deaktivieren,
+		 * während wir gerade an dem Plugin arbeiten."
 		 *
-		 * Eine Fassung vor 1.14.0 hatte hier eine stuendliche Aufgabe
-		 * eingeplant. Die wird beim Start wieder entfernt.
+		 * WordPress schaltet ein Plugin vor der Aktualisierung ab und ueberlaesst
+		 * das Wiedereinschalten der Oberflaeche. Laeuft die Aktualisierung ohne
+		 * Browser, also ueber die Automatik oder ueber unseren eigenen Knopf,
+		 * fehlt dieser Schritt und das Plugin bleibt aus.
+		 *
+		 * Dieser Haken greift auf JEDEM Weg: Der Code ist zu Beginn der Anfrage
+		 * bereits geladen, also laeuft er auch dann noch, wenn das Plugin
+		 * zwischendurch abgeschaltet wurde.
 		 */
+		add_action( 'upgrader_process_complete', array( __CLASS__, 'wieder_einschalten' ), 10, 2 );
+		add_action( 'shutdown', array( __CLASS__, 'wieder_einschalten_notfall' ), 1 );
+
+		// Eine Fassung vor 1.14.0 hatte eine stuendliche Aufgabe eingeplant.
+		// Simone will keine Zeitsteuerung, also wird sie wieder entfernt.
 		if ( wp_next_scheduled( 'dsapc_selbst_aktualisieren' ) ) {
 			wp_clear_scheduled_hook( 'dsapc_selbst_aktualisieren' );
 		}
+	}
+
+	/**
+	 * Schaltet das Plugin nach einer Aktualisierung wieder ein.
+	 *
+	 * @param object $aktualisierer Der Aktualisierer.
+	 * @param array  $angaben       Angaben zum Vorgang.
+	 */
+	public static function wieder_einschalten( $aktualisierer = null, $angaben = array() ) {
+		if ( ! empty( $angaben['type'] ) && 'plugin' !== $angaben['type'] ) {
+			return;
+		}
+		self::sicherstellen_aktiv();
+	}
+
+	/**
+	 * Letzte Sicherung am Ende der Anfrage.
+	 *
+	 * Greift auch dann, wenn die Aktualisierung ueber einen Weg lief, der
+	 * upgrader_process_complete nicht ausloest.
+	 */
+	public static function wieder_einschalten_notfall() {
+		if ( ! did_action( 'upgrader_process_complete' ) ) {
+			return;
+		}
+		self::sicherstellen_aktiv();
+	}
+
+	/**
+	 * Traegt das Plugin wieder in die Liste der aktiven Plugins ein.
+	 *
+	 * Bewusst direkt an der Option, ohne activate_plugin(). Zu diesem Zeitpunkt
+	 * liegt der alte Code im Speicher und die neuen Dateien auf der Platte, ein
+	 * erneutes Einbinden wuerde das Risiko eines Abbruchs bedeuten.
+	 */
+	private static function sicherstellen_aktiv() {
+		$basis  = plugin_basename( DSAPC_DATEI );
+		$aktive = (array) get_option( 'active_plugins', array() );
+
+		if ( in_array( $basis, $aktive, true ) ) {
+			return;
+		}
+
+		$aktive[] = $basis;
+		update_option( 'active_plugins', array_values( array_unique( $aktive ) ) );
+		update_option( 'dsapc_wieder_eingeschaltet', time(), false );
 	}
 
 	/**
@@ -55,8 +110,10 @@ class DSAPC_Aktualisierung {
 	 * selbst, prueft dafuer aber nur zweimal taeglich. Bis zu zwoelf Stunden
 	 * Verzoegerung sind zu viel, solange am Plugin gearbeitet wird.
 	 *
-	 * Diese Aufgabe laeuft stuendlich, fragt bei GitHub nach und spielt eine
-	 * neue Fassung sofort ein. Ohne Anmeldung, ohne Klick, ohne Upload.
+	 * Deshalb der Knopf "Jetzt aktualisieren" in den Einstellungen. Er fragt bei
+	 * GitHub nach und spielt eine neue Fassung sofort ein, ohne Upload.
+	 *
+	 * ⛔ Das Plugin bleibt dabei eingeschaltet. Siehe wieder_einschalten().
 	 */
 	public static function selbst_aktualisieren() {
 		$release = self::jetzt_pruefen();
