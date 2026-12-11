@@ -141,35 +141,61 @@
  * Bei einer hellen Kundenfarbe muss sie dunkel sein: weisse Schrift auf Gelb
  * kann niemand lesen (Fund 11.12.2026, makler-viechtach.de, Hausfarbe #fbc31c).
  */
+/*
+ * ⛔⛔ Warum hier "!important" steht.
+ *
+ * Unsere Knoepfe liegen auf fremden Websites, und manche Themes setzen ihre
+ * Knopf-Gestaltung mit sehr hoher Gewichtung durch. Twenty Twenty-One zum
+ * Beispiel benutzt
+ *     button:not(:hover):not(:active):not(.has-background) { background-color: … }
+ * Die drei :not() treiben die Gewichtung auf 0,3,1 und schlagen damit jede
+ * normale Klassenregel von uns.
+ *
+ * Gefunden am 11.12.2026 auf csu-ba-bogenhausen.de: Der Textknopf war ein
+ * schwarzer Balken ueber die volle Breite, schon ohne Ueberfahren.
+ *
+ * Mit noch hoeheren Selektoren dagegenzuhalten waere ein Wettruesten ohne
+ * Ende. Deshalb werden genau die Eigenschaften festgesetzt, die das Aussehen
+ * des Hinweises ausmachen. Alles andere bleibt frei.
+ */
 .zst-knopf {
 	flex: 1 1 220px;
-	min-height: 48px;
-	padding: 12px 20px;
-	border: 0;
-	border-radius: 100px;
-	background: var(--zst-akzent, #0D64C2);
-	color: var(--zst-auf-akzent, #fff);
+	min-height: 48px !important;
+	width: auto !important;
+	padding: 12px 20px !important;
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: 100px !important;
+	background: var(--zst-akzent, #0D64C2) !important;
+	background-color: var(--zst-akzent, #0D64C2) !important;
+	color: var(--zst-auf-akzent, #fff) !important;
+	box-shadow: none !important;
 	font: inherit;
-	font-weight: 600;
+	font-weight: 600 !important;
+	line-height: 1.3 !important;
+	text-align: center !important;
+	text-decoration: none !important;
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	text-shadow: none !important;
+	transform: none !important;
 	cursor: pointer;
 	transition: background .15s ease;
 }
-/*
- * Auch hier alle Eigenschaften im Hover-Zustand wiederholen, damit das Theme
- * des Kunden nicht Form, Rahmen oder Schriftauszeichnung veraendert.
- */
 .zst-knopf:hover,
 .zst-knopf:focus,
 .zst-knopf:focus-visible,
 .zst-knopf:active {
-	background: var(--zst-akzent-dunkel, #0A4E99);
-	color: var(--zst-auf-akzent-hover, #fff);
-	border: 0;
-	border-radius: 100px;
-	text-decoration: none;
-	text-transform: none;
-	letter-spacing: normal;
-	transform: none;
+	background: var(--zst-akzent-dunkel, #0A4E99) !important;
+	background-color: var(--zst-akzent-dunkel, #0A4E99) !important;
+	color: var(--zst-auf-akzent-hover, #fff) !important;
+	border: 0 !important;
+	border-radius: 100px !important;
+	box-shadow: none !important;
+	text-decoration: none !important;
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	transform: none !important;
 	outline-offset: 2px;
 }
 
@@ -183,16 +209,20 @@
  * und in derselben Farbe, nur als Rahmen statt gefuellt. Niemals grau machen.
  */
 .zst-knopf--neben {
-	background: transparent;
+	background: transparent !important;
+	background-color: transparent !important;
 	/* Rahmen in der Kundenfarbe, Schrift in einer lesbaren Fassung davon. */
-	color: var(--zst-akzent-text, #0D64C2);
-	box-shadow: inset 0 0 0 2px var(--zst-akzent, #0D64C2);
+	color: var(--zst-akzent-text, #0D64C2) !important;
+	box-shadow: inset 0 0 0 2px var(--zst-akzent, #0D64C2) !important;
 }
 .zst-knopf--neben:hover,
-.zst-knopf--neben:focus-visible {
-	background: transparent;
-	color: var(--zst-akzent-text, #0A4E99);
-	box-shadow: inset 0 0 0 3px var(--zst-akzent-dunkel, #0A4E99);
+.zst-knopf--neben:focus,
+.zst-knopf--neben:focus-visible,
+.zst-knopf--neben:active {
+	background: transparent !important;
+	background-color: transparent !important;
+	color: var(--zst-akzent-text, #0A4E99) !important;
+	box-shadow: inset 0 0 0 3px var(--zst-akzent-dunkel, #0A4E99) !important;
 }
 
 /*
@@ -215,25 +245,26 @@
 .zst-textknopf:focus,
 .zst-textknopf:focus-visible,
 .zst-textknopf:active {
-	display: inline-block;
-	width: auto;
-	min-height: 44px;
-	padding: 6px 0;
-	margin: 0;
-	border: 0;
-	border-radius: 0;
-	background: none;
-	background-color: transparent;
-	box-shadow: none;
-	color: var(--zst-dunkel, #151618);
+	display: inline-block !important;
+	width: auto !important;
+	min-height: 44px !important;
+	padding: 6px 0 !important;
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: none !important;
+	background-color: transparent !important;
+	box-shadow: none !important;
+	color: var(--zst-dunkel, #151618) !important;
 	font: inherit;
-	font-weight: 400;
-	text-align: left;
-	text-transform: none;
-	letter-spacing: normal;
-	text-decoration: underline;
+	font-weight: 400 !important;
+	text-align: left !important;
+	text-transform: none !important;
+	letter-spacing: normal !important;
+	text-shadow: none !important;
+	text-decoration: underline !important;
 	cursor: pointer;
-	transform: none;
+	transform: none !important;
 }
 .zst-textknopf:hover,
 .zst-textknopf:focus-visible { text-decoration-thickness: 2px; }
@@ -313,28 +344,34 @@
 	left: 18px;
 	bottom: 18px;
 	z-index: 999998;
-	width: 48px;
-	height: 48px;
+	width: 48px !important;
+	height: 48px !important;
+	min-height: 0 !important;
+	padding: 0 !important;
+	margin: 0 !important;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	border: 0;
-	border-radius: 50%;
-	background: var(--zst-akzent, #0D64C2);
-	color: #fff;
+	border: 0 !important;
+	border-radius: 50% !important;
+	background: var(--zst-akzent, #0D64C2) !important;
+	background-color: var(--zst-akzent, #0D64C2) !important;
+	color: #fff !important;
 	cursor: pointer;
-	box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+	box-shadow: 0 4px 14px rgba(0, 0, 0, .25) !important;
+	transform: none !important;
 }
 .zst-griff:hover,
 .zst-griff:focus,
 .zst-griff:focus-visible,
 .zst-griff:active {
-	background: var(--zst-akzent-dunkel, #0A4E99);
-	color: #fff;
-	border: 0;
-	border-radius: 50%;
-	transform: none;
-	box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+	background: var(--zst-akzent-dunkel, #0A4E99) !important;
+	background-color: var(--zst-akzent-dunkel, #0A4E99) !important;
+	color: #fff !important;
+	border: 0 !important;
+	border-radius: 50% !important;
+	transform: none !important;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, .25) !important;
 }
 
 /* Platzhalter fuer gesperrte Inhalte */
