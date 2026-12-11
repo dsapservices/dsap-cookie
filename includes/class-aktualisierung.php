@@ -29,6 +29,34 @@ class DSAPC_Aktualisierung {
 		add_filter( 'pre_set_site_transient_update_plugins', array( __CLASS__, 'pruefen' ) );
 		add_filter( 'plugins_api', array( __CLASS__, 'auskunft' ), 10, 3 );
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner_richten' ), 10, 4 );
+		add_action( 'admin_init', array( __CLASS__, 'nachfragen_anstossen' ) );
+	}
+
+	/**
+	 * Stoesst die Aktualisierungspruefung von WordPress selbst an.
+	 *
+	 * ⛔ Der Grund, warum am 11.12.2026 auf makler-viechtach.de tagelang keine
+	 * Aktualisierung erschien, obwohl laengst eine vorlag:
+	 * Die Plugin-Seite fragt nicht bei jedem Aufruf nach. Sie zeigt nur, was im
+	 * Zwischenspeicher `update_plugins` steht, und der haelt zwoelf Stunden.
+	 * Unser Filter laeuft nur, wenn WordPress diesen Zwischenspeicher neu setzt.
+	 * Ein Plugin aus- und wieder einzuschalten setzt ihn NICHT zurueck.
+	 *
+	 * Deshalb raeumen wir ihn hoechstens alle sechs Stunden selbst weg. Dann
+	 * fragt WordPress beim naechsten Seitenaufruf im Backend neu nach, und eine
+	 * neue Fassung erscheint von selbst, ohne dass jemand "Erneut pruefen"
+	 * drueckt.
+	 */
+	public static function nachfragen_anstossen() {
+		if ( ! is_admin() || wp_doing_ajax() || wp_doing_cron() ) {
+			return;
+		}
+		$letzte = (int) get_option( 'dsapc_letzte_anstossung', 0 );
+		if ( ( time() - $letzte ) < 6 * HOUR_IN_SECONDS ) {
+			return;
+		}
+		update_option( 'dsapc_letzte_anstossung', time(), false );
+		delete_site_transient( 'update_plugins' );
 	}
 
 	/**
