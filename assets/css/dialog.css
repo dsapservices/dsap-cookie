@@ -154,10 +154,23 @@
 	cursor: pointer;
 	transition: background .15s ease;
 }
+/*
+ * Auch hier alle Eigenschaften im Hover-Zustand wiederholen, damit das Theme
+ * des Kunden nicht Form, Rahmen oder Schriftauszeichnung veraendert.
+ */
 .zst-knopf:hover,
-.zst-knopf:focus-visible {
+.zst-knopf:focus,
+.zst-knopf:focus-visible,
+.zst-knopf:active {
 	background: var(--zst-akzent-dunkel, #0A4E99);
 	color: var(--zst-auf-akzent-hover, #fff);
+	border: 0;
+	border-radius: 100px;
+	text-decoration: none;
+	text-transform: none;
+	letter-spacing: normal;
+	transform: none;
+	outline-offset: 2px;
 }
 
 /*
@@ -188,16 +201,39 @@
  * Gelb, und waere als Text auf Weiss nicht zu lesen. Erkennbar bleiben die
  * Links durch die Unterstreichung.
  */
-.zst-textknopf {
+/*
+ * ⛔ Alle Zustaende ausdruecklich setzen, auch hover, focus und active.
+ *
+ * Sonst greift die Knopf-Gestaltung des Kundenthemes. Am 11.12.2026 wurde der
+ * Textknopf beim Ueberfahren zu einem vollflaechigen roten Kasten, weil das
+ * Theme eine Regel fuer button:hover hatte und wir dort nichts angegeben
+ * hatten. Ein Plugin darf sich nicht darauf verlassen, dass das Theme seine
+ * Elemente in Ruhe laesst.
+ */
+.zst-textknopf,
+.zst-textknopf:hover,
+.zst-textknopf:focus,
+.zst-textknopf:focus-visible,
+.zst-textknopf:active {
 	display: inline-block;
+	width: auto;
 	min-height: 44px;
 	padding: 6px 0;
+	margin: 0;
 	border: 0;
+	border-radius: 0;
 	background: none;
+	background-color: transparent;
+	box-shadow: none;
 	color: var(--zst-dunkel, #151618);
 	font: inherit;
+	font-weight: 400;
+	text-align: left;
+	text-transform: none;
+	letter-spacing: normal;
 	text-decoration: underline;
 	cursor: pointer;
+	transform: none;
 }
 .zst-textknopf:hover,
 .zst-textknopf:focus-visible { text-decoration-thickness: 2px; }
@@ -289,7 +325,17 @@
 	cursor: pointer;
 	box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
 }
-.zst-griff:hover { background: var(--zst-akzent-dunkel, #0A4E99); }
+.zst-griff:hover,
+.zst-griff:focus,
+.zst-griff:focus-visible,
+.zst-griff:active {
+	background: var(--zst-akzent-dunkel, #0A4E99);
+	color: #fff;
+	border: 0;
+	border-radius: 50%;
+	transform: none;
+	box-shadow: 0 4px 14px rgba(0, 0, 0, .25);
+}
 
 /* Platzhalter fuer gesperrte Inhalte */
 .zst-sperre {
