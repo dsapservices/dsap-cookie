@@ -25,7 +25,11 @@ class DSAPC_Dialog {
 		}
 		add_action( 'wp_head', array( __CLASS__, 'consent_mode' ), 0 );
 		add_action( 'wp_enqueue_scripts', array( __CLASS__, 'mittel' ) );
-		add_action( 'wp_footer', array( __CLASS__, 'ausgeben' ), 99 );
+		// Prioritaet 5, damit das Markup VOR den Fussbereich-Skripten steht.
+		// WordPress gibt die mit Prioritaet 20 aus. Stand unser Markup spaeter,
+		// lief dialog.js ins Leere (Fund vom 11.12.2026, makler-viechtach.de).
+		// Das Skript wartet zusaetzlich auf DOMContentLoaded, beides zusammen.
+		add_action( 'wp_footer', array( __CLASS__, 'ausgeben' ), 5 );
 	}
 
 	/**

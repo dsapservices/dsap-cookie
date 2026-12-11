@@ -6,6 +6,14 @@
  * - Ablehnen ist genauso leicht wie Zustimmen.
  * - Nichts ist vorangekreuzt ausser Essenziell, und das ist gesperrt.
  * - Schliessen ohne Entscheidung ist keine Einwilligung.
+ *
+ * ⛔ Wichtig: Dieses Skript darf NICHT voraussetzen, dass das Markup schon im
+ * Dokument steht. WordPress gibt Skripte im Fussbereich mit Prioritaet 20 aus,
+ * unser Markup kommt spaeter. Am 11.12.2026 lief das Skript auf
+ * makler-viechtach.de vor dem Markup, fand das Fenster nicht und brach
+ * wirkungslos ab. Nichts oeffnete sich, auch nicht auf Knopfdruck, und in der
+ * Fehlerkonsole stand nichts. Deshalb wird erst gestartet, wenn das Dokument
+ * steht.
  */
 ( function () {
 	'use strict';
@@ -15,14 +23,44 @@
 	}
 
 	var K = window.DSAPC;
-	var huelle = document.getElementById( 'zst' );
-	if ( ! huelle ) {
-		return;
-	}
-
+	var huelle = null;
+	var letzterFokus = null;
 	var SCHLUESSEL = K.kuerzel + '_einwilligung';
 	var VERLAUF = K.kuerzel + '_einwilligung_verlauf';
-	var letzterFokus = null;
+
+	if ( 'loading' === document.readyState ) {
+		document.addEventListener( 'DOMContentLoaded', starten );
+	} else {
+		starten();
+	}
+
+	/**
+	 * Sucht das Fenster und haengt alles ein.
+	 */
+	function starten() {
+		huelle = document.getElementById( 'zst' );
+		if ( ! huelle ) {
+			return;
+		}
+
+		huelle.addEventListener( 'click', aufKlickImFenster );
+		huelle.addEventListener( 'change', aufGruppenwechsel );
+		huelle.addEventListener( 'click', aufReiter );
+		document.addEventListener( 'keydown', aufTaste );
+		document.addEventListener( 'click', aufOeffnen );
+		document.addEventListener( 'click', aufSperreLaden );
+
+		var vorhanden = lesen();
+		if ( vorhanden ) {
+			anwenden( vorhanden.dienste || festeIds() );
+		} else {
+			anwenden( festeIds() );
+			// Auf Datenschutzerklaerung und Impressum nicht von selbst oeffnen.
+			if ( ! K.pflichtseite ) {
+				oeffnen( 'start' );
+			}
+		}
+	}
 
 	/* ---------- Speicher ---------- */
 
@@ -37,7 +75,6 @@
 			if ( d.fassung !== K.fassung ) {
 				return null;
 			}
-			// Abgelaufen.
 			if ( d.zeit && ( Date.now() - new Date( d.zeit ).getTime() ) > K.tage * 864e5 ) {
 				return null;
 			}
@@ -99,10 +136,9 @@
 	function anwenden( dienste ) {
 		document.documentElement.setAttribute( 'data-einwilligung', dienste.join( ' ' ) );
 
-		// Google Consent Mode v2 nachziehen.
 		var zustimmung = {};
 		dienste.forEach( function ( id ) {
-			( K.dienste[ id ] && K.dienste[ id ].consent || [] ).forEach( function ( signal ) {
+			( ( K.dienste[ id ] && K.dienste[ id ].consent ) || [] ).forEach( function ( signal ) {
 				zustimmung[ signal ] = 'granted';
 			} );
 		} );
@@ -115,7 +151,6 @@
 		}
 
 		sperrenOeffnen( dienste );
-
 		document.dispatchEvent( new CustomEvent( 'einwilligung', { detail: dienste } ) );
 	}
 
@@ -124,7 +159,6 @@
 		if ( tagGeladen || ! K.messId ) {
 			return;
 		}
-		// Nur auf den freigegebenen Adressen, damit Vorschau und Test nicht zaehlen.
 		if ( K.liveHosts.length && K.liveHosts.indexOf( window.location.hostname ) === -1 ) {
 			return;
 		}
@@ -150,10 +184,9 @@
 	}
 
 	/*
-	 * Schaltet geparkte Skripte und Stylesheets scharf.
-	 * Ein Skript mit type="text/plain" wird vom Browser nicht geladen. Erst der
-	 * Austausch gegen ein echtes script-Element startet es. In Reihenfolge des
-	 * Dokuments, damit Abhaengigkeiten erhalten bleiben.
+	 * Schaltet geparkte Skripte und Stylesheets scharf. Ein Skript mit
+	 * type="text/plain" wird vom Browser nicht geladen. Erst der Austausch gegen
+	 * ein echtes script-Element startet es.
 	 */
 	function geparkteFreigeben( dienste ) {
 		document.querySelectorAll( 'script[data-zst-dienst]' ).forEach( function ( alt ) {
@@ -207,8 +240,8 @@
 		}
 	}
 
-	document.addEventListener( 'click', function ( e ) {
-		var knopf = e.target.closest( '[data-sperre-laden]' );
+	function aufSperreLaden( e ) {
+		var knopf = e.target.closest && e.target.closest( '[data-sperre-laden]' );
 		if ( ! knopf ) {
 			return;
 		}
@@ -216,7 +249,7 @@
 		if ( feld ) {
 			sperreErsetzen( feld );
 		}
-	} );
+	}
 
 	/* ---------- Nachweis ---------- */
 
@@ -288,8 +321,8 @@
 
 	/* ---------- Bedienung ---------- */
 
-	huelle.addEventListener( 'click', function ( e ) {
-		var ziel = e.target.closest( '[data-zst]' );
+	function aufKlickImFenster( e ) {
+		var ziel = e.target.closest && e.target.closest( '[data-zst]' );
 		if ( ! ziel ) {
 			return;
 		}
@@ -311,12 +344,10 @@
 				k.checked = an;
 			} );
 		}
-	} );
+	}
 
-	// Gruppenschalter steuert die Dienste der Gruppe.
-	// Die Gruppe kann auf beiden Ebenen stehen, deshalb werden beide Schalter
-	// gleichgezogen, sonst zeigt die zweite Ebene etwas anderes an als die erste.
-	huelle.addEventListener( 'change', function ( e ) {
+	// Die Gruppe kann auf beiden Ebenen stehen, deshalb beide gleichziehen.
+	function aufGruppenwechsel( e ) {
 		var gruppe = e.target.getAttribute && e.target.getAttribute( 'data-gruppe' );
 		if ( ! gruppe ) {
 			return;
@@ -331,11 +362,10 @@
 				k.checked = e.target.checked;
 			}
 		} );
-	} );
+	}
 
-	// Reiter
-	huelle.addEventListener( 'click', function ( e ) {
-		var reiter = e.target.closest( '[data-reiter]' );
+	function aufReiter( e ) {
+		var reiter = e.target.closest && e.target.closest( '[data-reiter]' );
 		if ( ! reiter ) {
 			return;
 		}
@@ -346,17 +376,20 @@
 		huelle.querySelectorAll( '[data-tafel]' ).forEach( function ( t ) {
 			t.hidden = t.getAttribute( 'data-tafel' ) !== name;
 		} );
-	} );
+	}
 
 	// Escape schliesst, gilt als "nur essenziell", nicht als Einwilligung.
-	document.addEventListener( 'keydown', function ( e ) {
-		if ( 'Escape' === e.key && ! huelle.hidden ) {
+	function aufTaste( e ) {
+		if ( ! huelle || huelle.hidden ) {
+			return;
+		}
+		if ( 'Escape' === e.key ) {
 			schliessen();
 		}
-		if ( 'Tab' === e.key && ! huelle.hidden ) {
+		if ( 'Tab' === e.key ) {
 			fokusFangen( e );
 		}
-	} );
+	}
 
 	function fokusFangen( e ) {
 		var felder = huelle.querySelectorAll( 'button, [href], input:not(:disabled), select, textarea, [tabindex]:not([tabindex="-1"])' );
@@ -378,12 +411,12 @@
 	}
 
 	// Symbol unten links und Fusszeilen-Knopf
-	document.addEventListener( 'click', function ( e ) {
-		if ( e.target.closest( '[data-zst-oeffnen]' ) ) {
+	function aufOeffnen( e ) {
+		if ( e.target.closest && e.target.closest( '[data-zst-oeffnen]' ) ) {
 			e.preventDefault();
 			oeffnen( 'details' );
 		}
-	} );
+	}
 
 	function verlaufZeichnen() {
 		var feld = huelle.querySelector( '[data-zst-verlauf]' );
@@ -407,18 +440,5 @@
 		feld.innerHTML = '<p>Kennung: <code>' + ( v[ 0 ].kennung || '' ) + '</code></p>' +
 			'<table class="zst-tabelle"><thead><tr><th>Zeitpunkt</th><th>Auswahl</th><th>Dienste</th></tr></thead><tbody>' +
 			zeilen + '</tbody></table>';
-	}
-
-	/* ---------- Start ---------- */
-
-	var vorhanden = lesen();
-	if ( vorhanden ) {
-		anwenden( vorhanden.dienste || festeIds() );
-	} else {
-		anwenden( festeIds() );
-		// Auf Datenschutzerklaerung und Impressum nicht von selbst oeffnen.
-		if ( ! K.pflichtseite ) {
-			oeffnen( 'start' );
-		}
 	}
 } )();
