@@ -89,6 +89,27 @@
 .zst-knopf:hover,
 .zst-knopf:focus-visible { background: var(--zst-akzent-dunkel, #0A4E99); }
 
+/*
+ * Hervorhebung von "Alle akzeptieren".
+ *
+ * ⛔ Der Ablehnen-Knopf darf dabei NICHT abgewertet werden. Nach Art. 7 DSGVO
+ * muss Ablehnen genauso leicht sein wie Zustimmen, und ein blasser oder grauer
+ * Ablehnen-Knopf ist der haeufigste Abmahngrund bei Cookie-Hinweisen.
+ * Deshalb bleibt er gleich gross, an gleicher Stelle, in gleicher Schriftstaerke
+ * und in derselben Farbe, nur als Rahmen statt gefuellt. Niemals grau machen.
+ */
+.zst-knopf--neben {
+	background: transparent;
+	color: var(--zst-akzent, #0D64C2);
+	box-shadow: inset 0 0 0 2px var(--zst-akzent, #0D64C2);
+}
+.zst-knopf--neben:hover,
+.zst-knopf--neben:focus-visible {
+	background: transparent;
+	color: var(--zst-akzent-dunkel, #0A4E99);
+	box-shadow: inset 0 0 0 2px var(--zst-akzent-dunkel, #0A4E99);
+}
+
 .zst-textknopf {
 	display: inline-block;
 	min-height: 44px;

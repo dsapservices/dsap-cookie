@@ -195,12 +195,17 @@ class DSAPC_Dialog {
 						</div>
 					<?php endif; ?>
 
+					<?php
+					// Hervorhebung nur beim Zustimmen-Knopf. Die uebrigen bleiben gleich
+					// gross und in derselben Farbe, siehe Hinweis in dialog.css.
+					$neben = DSAPC_Einstellungen::holen( 'akzept_hervorheben', true ) ? ' zst-knopf--neben' : '';
+					?>
 					<div class="zst-knopfreihe">
 						<?php if ( DSAPC_Einstellungen::holen( 'einstieg_gruppen', false ) ) : ?>
-							<button type="button" class="zst-knopf" data-zst="speichern"><?php esc_html_e( 'Einwilligung speichern', 'dsap-cookie' ); ?></button>
+							<button type="button" class="zst-knopf<?php echo esc_attr( $neben ); ?>" data-zst="speichern"><?php esc_html_e( 'Einwilligung speichern', 'dsap-cookie' ); ?></button>
 						<?php endif; ?>
 						<button type="button" class="zst-knopf" data-zst="alle"><?php esc_html_e( 'Alle akzeptieren', 'dsap-cookie' ); ?></button>
-						<button type="button" class="zst-knopf" data-zst="essenziell"><?php esc_html_e( 'Nur essenzielle Cookies akzeptieren', 'dsap-cookie' ); ?></button>
+						<button type="button" class="zst-knopf<?php echo esc_attr( $neben ); ?>" data-zst="essenziell"><?php esc_html_e( 'Nur essenzielle Cookies akzeptieren', 'dsap-cookie' ); ?></button>
 					</div>
 
 					<button type="button" class="zst-textknopf" data-zst="details"><?php esc_html_e( 'Individuelle Datenschutz-Präferenzen', 'dsap-cookie' ); ?></button>
@@ -307,7 +312,7 @@ class DSAPC_Dialog {
 					</div>
 
 					<div class="zst-knopfreihe">
-						<button type="button" class="zst-knopf" data-zst="speichern"><?php esc_html_e( 'Auswahl speichern', 'dsap-cookie' ); ?></button>
+						<button type="button" class="zst-knopf<?php echo esc_attr( $neben ); ?>" data-zst="speichern"><?php esc_html_e( 'Auswahl speichern', 'dsap-cookie' ); ?></button>
 						<button type="button" class="zst-knopf" data-zst="alle"><?php esc_html_e( 'Alle akzeptieren', 'dsap-cookie' ); ?></button>
 					</div>
 					<button type="button" class="zst-textknopf" data-zst="zurueck"><?php esc_html_e( 'Zurück', 'dsap-cookie' ); ?></button>

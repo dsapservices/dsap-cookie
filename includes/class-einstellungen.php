@@ -45,7 +45,8 @@ class DSAPC_Einstellungen {
 			'live_hosts'     => '',
 			'widget'         => true,
 			'nachweis'       => true,
-			'einstieg_gruppen' => false,
+			'einstieg_gruppen'   => false,
+			'akzept_hervorheben' => true,
 		);
 	}
 
@@ -116,7 +117,8 @@ class DSAPC_Einstellungen {
 		$neu['setup_modus'] = ! empty( $eingabe['setup_modus'] );
 		$neu['widget']           = ! empty( $eingabe['widget'] );
 		$neu['nachweis']         = ! empty( $eingabe['nachweis'] );
-		$neu['einstieg_gruppen'] = ! empty( $eingabe['einstieg_gruppen'] );
+		$neu['einstieg_gruppen']   = ! empty( $eingabe['einstieg_gruppen'] );
+		$neu['akzept_hervorheben'] = ! empty( $eingabe['akzept_hervorheben'] );
 
 		if ( isset( $eingabe['kuerzel'] ) ) {
 			$k               = sanitize_key( $eingabe['kuerzel'] );
@@ -244,6 +246,13 @@ class DSAPC_Einstellungen {
 						<th scope="row"><?php esc_html_e( 'Symbol unten links', 'dsap-cookie' ); ?></th>
 						<td><label><input type="checkbox" name="<?php echo esc_attr( $n ); ?>[widget]" value="1" <?php checked( $e['widget'] ); ?>>
 						<?php esc_html_e( 'Rundes Symbol zum nachträglichen Ändern anzeigen', 'dsap-cookie' ); ?></label></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( '"Alle akzeptieren" hervorheben', 'dsap-cookie' ); ?></th>
+						<td><label><input type="checkbox" name="<?php echo esc_attr( $n ); ?>[akzept_hervorheben]" value="1" <?php checked( $e['akzept_hervorheben'] ); ?>>
+						<?php esc_html_e( '"Alle akzeptieren" gefüllt, die übrigen Knöpfe mit Rahmen', 'dsap-cookie' ); ?></label>
+						<p class="description"><strong><?php esc_html_e( 'Wichtig:', 'dsap-cookie' ); ?></strong>
+						<?php esc_html_e( 'Alle Knöpfe bleiben gleich groß, an derselben Stelle und in derselben Farbe. Der Ablehnen-Knopf wird nur als Rahmen gezeichnet, nie grau oder blass. Nach Art. 7 DSGVO muss Ablehnen genauso leicht sein wie Zustimmen, ein abgewerteter Ablehnen-Knopf ist der häufigste Abmahngrund.', 'dsap-cookie' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Gruppen schon auf der ersten Ebene', 'dsap-cookie' ); ?></th>
