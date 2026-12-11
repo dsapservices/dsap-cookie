@@ -105,6 +105,8 @@ class DSAPC_Dienste {
 				'datenschutz' => 'https://policies.google.com/privacy',
 				'drittland'   => 'dpf',
 				'consent'     => array( 'analytics_storage' ),
+				'hosts'       => array( 'google-analytics.com', 'googletagmanager.com' ),
+				'muster'      => array( 'gtag(', 'dataLayer.push', 'GoogleAnalyticsObject' ),
 			),
 
 			'google-ads' => array(
@@ -118,6 +120,7 @@ class DSAPC_Dienste {
 				'datenschutz' => 'https://policies.google.com/privacy',
 				'drittland'   => 'dpf',
 				'consent'     => array( 'ad_storage', 'ad_user_data', 'ad_personalization' ),
+				'hosts'       => array( 'googleadservices.com', 'doubleclick.net' ),
 			),
 
 			'meta-pixel' => array(
@@ -130,6 +133,8 @@ class DSAPC_Dienste {
 				'cookies'     => '_fbp (90 Tage), fr (90 Tage)',
 				'datenschutz' => 'https://www.facebook.com/privacy/policy/',
 				'drittland'   => 'dpf',
+				'hosts'       => array( 'connect.facebook.net', 'facebook.com/tr' ),
+				'muster'      => array( 'fbq(', '_fbq', 'facebook.net/en_US/fbevents' ),
 			),
 
 			'youtube' => array(
@@ -196,6 +201,7 @@ class DSAPC_Dienste {
 				'datenschutz' => 'https://policies.google.com/privacy',
 				'drittland'   => 'dpf',
 				'hinweis'     => __( 'Besser: eigene Rechenaufgabe im Formular, dann entfällt dieser Dienst.', 'dsap-cookie' ),
+				'hosts'       => array( 'google.com/recaptcha', 'gstatic.com/recaptcha' ),
 			),
 		);
 

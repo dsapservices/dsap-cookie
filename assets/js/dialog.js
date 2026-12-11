@@ -146,6 +146,45 @@
 				sperreErsetzen( feld );
 			}
 		} );
+		geparkteFreigeben( dienste );
+	}
+
+	/*
+	 * Schaltet geparkte Skripte und Stylesheets scharf.
+	 * Ein Skript mit type="text/plain" wird vom Browser nicht geladen. Erst der
+	 * Austausch gegen ein echtes script-Element startet es. In Reihenfolge des
+	 * Dokuments, damit Abhaengigkeiten erhalten bleiben.
+	 */
+	function geparkteFreigeben( dienste ) {
+		document.querySelectorAll( 'script[data-zst-dienst]' ).forEach( function ( alt ) {
+			if ( dienste.indexOf( alt.getAttribute( 'data-zst-dienst' ) ) === -1 ) {
+				return;
+			}
+			var neu = document.createElement( 'script' );
+			Array.prototype.forEach.call( alt.attributes, function ( a ) {
+				if ( 'type' === a.name || 'data-zst-src' === a.name || 'data-zst-dienst' === a.name ) {
+					return;
+				}
+				neu.setAttribute( a.name, a.value );
+			} );
+			var quelle = alt.getAttribute( 'data-zst-src' );
+			if ( quelle ) {
+				neu.src = quelle;
+			} else {
+				neu.text = alt.textContent;
+			}
+			if ( alt.parentNode ) {
+				alt.parentNode.replaceChild( neu, alt );
+			}
+		} );
+
+		document.querySelectorAll( 'link[data-zst-href]' ).forEach( function ( l ) {
+			if ( dienste.indexOf( l.getAttribute( 'data-zst-dienst' ) ) === -1 ) {
+				return;
+			}
+			l.setAttribute( 'href', l.getAttribute( 'data-zst-href' ) );
+			l.removeAttribute( 'data-zst-href' );
+		} );
 	}
 
 	function sperreErsetzen( feld ) {
@@ -275,11 +314,18 @@
 	} );
 
 	// Gruppenschalter steuert die Dienste der Gruppe.
+	// Die Gruppe kann auf beiden Ebenen stehen, deshalb werden beide Schalter
+	// gleichgezogen, sonst zeigt die zweite Ebene etwas anderes an als die erste.
 	huelle.addEventListener( 'change', function ( e ) {
 		var gruppe = e.target.getAttribute && e.target.getAttribute( 'data-gruppe' );
 		if ( ! gruppe ) {
 			return;
 		}
+		huelle.querySelectorAll( '[data-gruppe="' + gruppe + '"]' ).forEach( function ( k ) {
+			if ( k !== e.target && ! k.disabled ) {
+				k.checked = e.target.checked;
+			}
+		} );
 		huelle.querySelectorAll( '[data-dienst-gruppe="' + gruppe + '"]' ).forEach( function ( k ) {
 			if ( ! k.disabled ) {
 				k.checked = e.target.checked;

@@ -180,7 +180,25 @@ class DSAPC_Dialog {
 						<p><?php esc_html_e( 'Mit Ihrer Einwilligung können Daten auch außerhalb der Europäischen Union verarbeitet werden. Welche Dienste das betrifft, sehen Sie unter den Datenschutz-Präferenzen.', 'dsap-cookie' ); ?></p>
 					<?php endif; ?>
 
+					<?php if ( DSAPC_Einstellungen::holen( 'einstieg_gruppen', false ) ) : ?>
+						<div class="zst-einstieg-gruppen">
+							<?php foreach ( $gruppen as $gid => $gruppe ) : ?>
+								<label class="zst-schalter">
+									<input type="checkbox" data-gruppe="<?php echo esc_attr( $gid ); ?>"
+										<?php echo $gruppe['gesperrt'] ? 'checked disabled' : ''; ?>>
+									<span>
+										<strong><?php echo esc_html( $gruppe['name'] ); ?></strong>
+										<em><?php echo esc_html( $gruppe['beschreibung'] ); ?></em>
+									</span>
+								</label>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+
 					<div class="zst-knopfreihe">
+						<?php if ( DSAPC_Einstellungen::holen( 'einstieg_gruppen', false ) ) : ?>
+							<button type="button" class="zst-knopf" data-zst="speichern"><?php esc_html_e( 'Einwilligung speichern', 'dsap-cookie' ); ?></button>
+						<?php endif; ?>
 						<button type="button" class="zst-knopf" data-zst="alle"><?php esc_html_e( 'Alle akzeptieren', 'dsap-cookie' ); ?></button>
 						<button type="button" class="zst-knopf" data-zst="essenziell"><?php esc_html_e( 'Nur essenzielle Cookies akzeptieren', 'dsap-cookie' ); ?></button>
 					</div>

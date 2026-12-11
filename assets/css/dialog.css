@@ -130,6 +130,21 @@
 
 .zst-aktionen { display: flex; gap: 16px; }
 
+/* Gruppen schon auf der ersten Ebene (optional) */
+.zst-einstieg-gruppen {
+	margin: 16px 0 4px;
+	padding-top: 10px;
+	border-top: 1px solid rgba(0, 0, 0, .12);
+}
+.zst-einstieg-gruppen .zst-schalter {
+	align-items: flex-start;
+	padding: 7px 0;
+	font-weight: 400;
+}
+.zst-einstieg-gruppen .zst-schalter input { margin-top: 2px; flex: 0 0 auto; }
+.zst-einstieg-gruppen strong { display: block; font-weight: 600; }
+.zst-einstieg-gruppen em { display: block; font-style: normal; font-size: 14px; opacity: .8; }
+
 .zst-gruppe,
 .zst-dienst {
 	padding: 12px 0;

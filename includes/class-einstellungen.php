@@ -45,6 +45,7 @@ class DSAPC_Einstellungen {
 			'live_hosts'     => '',
 			'widget'         => true,
 			'nachweis'       => true,
+			'einstieg_gruppen' => false,
 		);
 	}
 
@@ -113,8 +114,9 @@ class DSAPC_Einstellungen {
 
 		$neu['aktiv']       = ! empty( $eingabe['aktiv'] );
 		$neu['setup_modus'] = ! empty( $eingabe['setup_modus'] );
-		$neu['widget']      = ! empty( $eingabe['widget'] );
-		$neu['nachweis']    = ! empty( $eingabe['nachweis'] );
+		$neu['widget']           = ! empty( $eingabe['widget'] );
+		$neu['nachweis']         = ! empty( $eingabe['nachweis'] );
+		$neu['einstieg_gruppen'] = ! empty( $eingabe['einstieg_gruppen'] );
 
 		if ( isset( $eingabe['kuerzel'] ) ) {
 			$k               = sanitize_key( $eingabe['kuerzel'] );
@@ -242,6 +244,12 @@ class DSAPC_Einstellungen {
 						<th scope="row"><?php esc_html_e( 'Symbol unten links', 'dsap-cookie' ); ?></th>
 						<td><label><input type="checkbox" name="<?php echo esc_attr( $n ); ?>[widget]" value="1" <?php checked( $e['widget'] ); ?>>
 						<?php esc_html_e( 'Rundes Symbol zum nachträglichen Ändern anzeigen', 'dsap-cookie' ); ?></label></td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Gruppen schon auf der ersten Ebene', 'dsap-cookie' ); ?></th>
+						<td><label><input type="checkbox" name="<?php echo esc_attr( $n ); ?>[einstieg_gruppen]" value="1" <?php checked( $e['einstieg_gruppen'] ); ?>>
+						<?php esc_html_e( 'Die vier Gruppen gleich im ersten Fenster zum Ankreuzen zeigen', 'dsap-cookie' ); ?></label>
+						<p class="description"><?php esc_html_e( 'Aus: schlankes Fenster mit zwei gleichwertigen Knöpfen, Auswahl auf der zweiten Ebene. An: zusätzlich ein dritter Knopf "Einwilligung speichern", der genau die angekreuzten Gruppen übernimmt.', 'dsap-cookie' ); ?></p></td>
 					</tr>
 				</table>
 
