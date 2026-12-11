@@ -3,7 +3,7 @@
  * Plugin Name:       Cookie Banner
  * Plugin URI:        https://github.com/dsapservices/dsap-cookie
  * Description:       Einwilligungs-Hinweis nach DSGVO. Zwei Ebenen, vier Service-Gruppen, Sperre für eingebettete Inhalte, Nachweis in der Datenbank, Google Consent Mode v2. Aktualisiert sich selbst.
- * Version:           1.6.0
+ * Version:           1.7.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Digital Solutions for Analog Problems
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DSAPC_VERSION', '1.6.0' );
+define( 'DSAPC_VERSION', '1.7.0' );
 define( 'DSAPC_DATEI', __FILE__ );
 define( 'DSAPC_PFAD', plugin_dir_path( __FILE__ ) );
 define( 'DSAPC_URL', plugin_dir_url( __FILE__ ) );
@@ -29,12 +29,20 @@ define( 'DSAPC_REPO', 'dsapservices/dsap-cookie' );
 
 /**
  * Wartezeit in Tagen, bevor eine neue Fassung auf Kundenseiten ausgeliefert wird.
- * Auf unseren eigenen Seiten (siehe DSAPC_EIGENE_HOSTS) gilt sie nicht, dort kommt
- * jede Fassung sofort an. Geht etwas schief, fällt es bei uns auf, bevor es den
- * Kunden erreicht. Eine Veröffentlichung, deren Name mit "SOFORT" endet, überspringt
- * die Wartezeit auf allen Seiten (für Sicherheitslücken).
+ *
+ * ⛔ Steht seit 11.12.2026 auf 0, also sofortige Auslieferung überall. Simone:
+ * "Solange wir an der Cookie-Banner-Version arbeiten, soll natürlich immer gleich
+ * die Aktualisierung angeboten und erneuert werden." Solange das Plugin in Arbeit
+ * ist, kommt jede Verbesserung ohne Umweg an.
+ *
+ * Wieder einschalten, wenn es stabil läuft, per Filter in einem kleinen
+ * Zusatz-Plugin oder der functions.php:
+ *   add_filter( 'dsapc_staffel_tage', function () { return 3; } );
+ * Dann bekommen unsere eigenen Seiten (DSAPC_EIGENE_HOSTS) weiter jede Fassung
+ * sofort, Kundenseiten erst nach der Wartezeit. Eine Veröffentlichung, deren
+ * Name auf "SOFORT" endet, überspringt die Wartezeit immer.
  */
-define( 'DSAPC_STAFFEL_TAGE', 3 );
+define( 'DSAPC_STAFFEL_TAGE', (int) apply_filters( 'dsapc_staffel_tage', 0 ) );
 define( 'DSAPC_EIGENE_HOSTS', array( 'moonlight.dsap.app', 'dsap.services', 'sandbox.dsap.services' ) );
 
 require_once DSAPC_PFAD . 'includes/class-dienste.php';
@@ -44,6 +52,7 @@ require_once DSAPC_PFAD . 'includes/class-dialog.php';
 require_once DSAPC_PFAD . 'includes/class-blocker.php';
 require_once DSAPC_PFAD . 'includes/class-aktualisierung.php';
 require_once DSAPC_PFAD . 'includes/class-cache.php';
+require_once DSAPC_PFAD . 'includes/class-farben.php';
 
 /**
  * Startet alle Bestandteile.

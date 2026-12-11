@@ -47,6 +47,8 @@ class DSAPC_Einstellungen {
 			'nachweis'       => true,
 			'einstieg_gruppen'   => false,
 			'akzept_hervorheben' => true,
+			'eigene_dienste'     => '',
+			'ignorierte_hosts'   => '',
 		);
 	}
 
@@ -152,6 +154,12 @@ class DSAPC_Einstellungen {
 			$neu['live_hosts'] = sanitize_text_field( $eingabe['live_hosts'] );
 		}
 
+		foreach ( array( 'eigene_dienste', 'ignorierte_hosts' ) as $feld ) {
+			if ( isset( $eingabe[ $feld ] ) ) {
+				$neu[ $feld ] = sanitize_textarea_field( $eingabe[ $feld ] );
+			}
+		}
+
 		$katalog = array_keys( DSAPC_Dienste::katalog() );
 		$gewaehlt = isset( $eingabe['dienste'] ) ? (array) $eingabe['dienste'] : array();
 		$neu['dienste'] = array_values( array_intersect( $katalog, array_map( 'sanitize_key', $gewaehlt ) ) );
@@ -165,6 +173,22 @@ class DSAPC_Einstellungen {
 	public static function seite() {
 		if ( ! current_user_can( 'manage_options' ) ) {
 			return;
+		}
+
+		// Farben aus der Website holen, bevor das Formular gezeichnet wird.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['dsapc_farben'] ) && check_admin_referer( 'dsapc_farben' ) ) {
+			$fund = DSAPC_Farben::finden();
+			if ( ! empty( $fund['akzent'] ) ) {
+				$alle = wp_parse_args( (array) get_option( self::OPTION, array() ), self::standard() );
+				foreach ( array( 'akzent', 'akzent_dunkel', 'dunkel', 'hell' ) as $k ) {
+					if ( ! empty( $fund[ $k ] ) ) {
+						$alle[ $k ] = $fund[ $k ];
+					}
+				}
+				update_option( self::OPTION, $alle );
+			}
+			set_transient( 'dsapc_farbfund', $fund, 60 );
 		}
 		$e       = wp_parse_args( (array) get_option( self::OPTION, array() ), self::standard() );
 		$seiten  = get_pages( array( 'post_status' => 'publish' ) );
@@ -217,6 +241,32 @@ class DSAPC_Einstellungen {
 				</table>
 
 				<h2><?php esc_html_e( 'Aussehen', 'dsap-cookie' ); ?></h2>
+				<?php
+				$farbfund = get_transient( 'dsapc_farbfund' );
+				if ( $farbfund ) {
+					delete_transient( 'dsapc_farbfund' );
+					if ( ! empty( $farbfund['quelle'] ) ) {
+						echo '<div class="notice notice-success inline"><p>'
+							. sprintf(
+								/* translators: 1: Quelle, 2: Akzentfarbe. */
+								esc_html__( 'Farben übernommen aus: %1$s. Akzentfarbe %2$s, die Hover-Farbe wurde daraus berechnet.', 'dsap-cookie' ),
+								esc_html( $farbfund['quelle'] ),
+								'<code>' . esc_html( $farbfund['akzent'] ) . '</code>'
+							) . '</p></div>';
+					} else {
+						echo '<div class="notice notice-warning inline"><p>'
+							. esc_html__( 'In Elementor und im Theme war keine Akzentfarbe zu finden. Bitte von Hand eintragen.', 'dsap-cookie' )
+							. '</p></div>';
+					}
+				}
+				$farbknopf = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_farben=1' ), 'dsapc_farben' );
+				?>
+				<p>
+					<a href="<?php echo esc_url( $farbknopf ); ?>" class="button"><?php esc_html_e( 'Farben aus der Website übernehmen', 'dsap-cookie' ); ?></a>
+					<span class="description">
+						<?php esc_html_e( 'Holt die Akzentfarbe aus den globalen Farben von Elementor, sonst aus den Theme-Einstellungen. Die Hover-Farbe wird automatisch um 22 Prozent abgedunkelt.', 'dsap-cookie' ); ?>
+					</span>
+				</p>
 				<table class="form-table" role="presentation">
 					<?php
 					$farben = array(
@@ -322,6 +372,28 @@ class DSAPC_Einstellungen {
 					</fieldset>
 				<?php endforeach; ?>
 
+				<h3><?php esc_html_e( 'Dienste, die der Katalog nicht kennt', 'dsap-cookie' ); ?></h3>
+				<table class="form-table" role="presentation">
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Eigene Dienste', 'dsap-cookie' ); ?></th>
+						<td>
+							<textarea class="large-text code" rows="4" name="<?php echo esc_attr( $n ); ?>[eigene_dienste]" placeholder="beispiel.de | Beispiel-Dienst | medien | Beispiel GmbH"><?php echo esc_textarea( $e['eigene_dienste'] ); ?></textarea>
+							<p class="description">
+								<?php esc_html_e( 'Eine Zeile je Dienst: Hostname | Name | Gruppe | Anbieter. Gruppe ist statistik, marketing oder medien. Diese Dienste erscheinen im Hinweis und werden genauso gesperrt wie die aus dem Katalog.', 'dsap-cookie' ); ?>
+							</p>
+						</td>
+					</tr>
+					<tr>
+						<th scope="row"><?php esc_html_e( 'Server ignorieren', 'dsap-cookie' ); ?></th>
+						<td>
+							<textarea class="large-text code" rows="2" name="<?php echo esc_attr( $n ); ?>[ignorierte_hosts]" placeholder="server.hoster.de"><?php echo esc_textarea( $e['ignorierte_hosts'] ); ?></textarea>
+							<p class="description">
+								<?php esc_html_e( 'Hostnamen, die die Prüfung nicht mehr melden soll, etwa der interne Name des eigenen Servers. Durch Komma oder Zeilenumbruch getrennt.', 'dsap-cookie' ); ?>
+							</p>
+						</td>
+					</tr>
+				</table>
+
 				<h2><?php esc_html_e( 'Google-Tag', 'dsap-cookie' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -340,49 +412,81 @@ class DSAPC_Einstellungen {
 			</form>
 
 			<hr>
-			<h2><?php esc_html_e( 'Prüfung der Seite', 'dsap-cookie' ); ?></h2>
+			<h2><?php esc_html_e( 'Prüfung der Website', 'dsap-cookie' ); ?></h2>
 			<p class="description">
-				<?php esc_html_e( 'Holt die Startseite und sieht nach, welche fremden Server sie anspricht. Deckt den gefährlichsten Fehler auf, nämlich dass der Hinweis um Erlaubnis fragt, aber nichts zurückhält, weil ein Dienst nicht angekreuzt ist.', 'dsap-cookie' ); ?>
+				<?php esc_html_e( 'Geht die Startseite, alle Seiten aus den Menüs, Kontakt, Impressum, Datenschutz und den neuesten Beitrag durch und sieht nach, welche fremden Server dort wirklich etwas nachladen. Gefundene Dienste werden gleich angekreuzt, es muss niemand auswendig wissen, was eingebunden ist.', 'dsap-cookie' ); ?>
 			</p>
 			<?php
+			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			if ( isset( $_GET['dsapc_scan'] ) && check_admin_referer( 'dsapc_scan' ) ) {
 				$scan = DSAPC_Dienste::scan();
-				if ( ! empty( $scan['fehler'] ) ) {
+
+				if ( ! empty( $scan['fehler'] ) && empty( $scan['geprueft'] ) ) {
 					echo '<div class="notice notice-error inline"><p>' . esc_html( $scan['fehler'] ) . '</p></div>';
-				} elseif ( empty( $scan['gefunden'] ) ) {
-					echo '<div class="notice notice-success inline"><p>'
-						. esc_html__( 'Die Startseite spricht keinen fremden Server an. So soll es vor der Einwilligung aussehen.', 'dsap-cookie' )
-						. '</p></div>';
 				} else {
+					$neu = DSAPC_Dienste::uebernehmen( $scan );
+					if ( $neu ) {
+						echo '<div class="notice notice-success inline"><p><strong>'
+							. esc_html__( 'Automatisch angekreuzt:', 'dsap-cookie' ) . '</strong> '
+							. esc_html( implode( ', ', $neu ) ) . '. '
+							. esc_html__( 'Die Seite einmal neu laden, dann stehen die Haken oben.', 'dsap-cookie' )
+							. '</p></div>';
+						// Nach dem Ankreuzen neu einlesen, sonst stimmt die Bewertung nicht.
+						$scan = DSAPC_Dienste::scan();
+					}
+
+					echo '<p class="description">'
+						. esc_html( sprintf( /* translators: %d: Anzahl geprüfter Seiten. */ __( 'Geprüfte Seiten: %d', 'dsap-cookie' ), count( $scan['geprueft'] ) ) )
+						. ' &ndash; ' . esc_html( implode( ', ', array_keys( $scan['geprueft'] ) ) ) . '</p>';
+
 					if ( ! empty( $scan['ungedeckt'] ) ) {
 						echo '<div class="notice notice-error inline"><p><strong>'
-							. esc_html__( 'Diese Server werden angesprochen, ohne dass ein Dienst dafür angekreuzt ist:', 'dsap-cookie' )
+							. esc_html__( 'Diese Server laden etwas nach, ohne dass ein Dienst dafür angekreuzt ist:', 'dsap-cookie' )
 							. '</strong></p><ul style="list-style:disc;margin-left:22px">';
-						foreach ( $scan['ungedeckt'] as $host => $id ) {
-							echo '<li><code>' . esc_html( $host ) . '</code>';
-							if ( $id ) {
+						foreach ( $scan['ungedeckt'] as $host => $info ) {
+							echo '<li><code>' . esc_html( $host ) . '</code> '
+								. '<em>' . esc_html( sprintf( /* translators: %s: Seitennamen. */ __( 'gefunden auf: %s', 'dsap-cookie' ), implode( ', ', $info['wo'] ) ) ) . '</em><br>';
+							if ( $info['dienst'] ) {
+								$kat = DSAPC_Dienste::katalog();
 								printf(
 									/* translators: %s: Name des Dienstes. */
-									' &rarr; ' . esc_html__( 'Dienst "%s" ankreuzen', 'dsap-cookie' ),
-									esc_html( DSAPC_Dienste::katalog()[ $id ]['name'] )
+									esc_html__( 'Dienst "%s" oben ankreuzen.', 'dsap-cookie' ),
+									esc_html( $kat[ $info['dienst'] ]['name'] )
 								);
 							} else {
-								echo ' &rarr; ' . esc_html__( 'im Katalog nicht bekannt, muss ergänzt werden', 'dsap-cookie' );
+								echo esc_html__( 'Nicht im Katalog. Entweder oben bei "Eigene Dienste" eintragen, Beispiel:', 'dsap-cookie' )
+									. ' <code>' . esc_html( $host ) . ' | ' . esc_html( $host ) . ' | medien</code> '
+									. esc_html__( 'oder, wenn es der eigene Server unter anderem Namen ist, bei "Server ignorieren" eintragen.', 'dsap-cookie' );
 							}
 							echo '</li>';
 						}
 						echo '</ul></div>';
 					}
+
 					if ( ! empty( $scan['gedeckt'] ) ) {
+						$namen = array();
+						foreach ( $scan['gedeckt'] as $info ) {
+							$namen[] = $info['dienst'];
+						}
 						echo '<div class="notice notice-success inline"><p><strong>'
-							. esc_html__( 'Richtig zugeordnet und gesperrt:', 'dsap-cookie' ) . '</strong> '
-							. esc_html( implode( ', ', array_unique( $scan['gedeckt'] ) ) ) . '</p></div>';
+							. esc_html__( 'Erkannt und bis zur Einwilligung gesperrt:', 'dsap-cookie' ) . '</strong> '
+							. esc_html( implode( ', ', array_unique( $namen ) ) ) . '</p></div>';
+					}
+
+					if ( empty( $scan['ungedeckt'] ) && empty( $scan['gedeckt'] ) ) {
+						echo '<div class="notice notice-success inline"><p>'
+							. esc_html__( 'Keine der geprüften Seiten lädt etwas von einem fremden Server. So soll es vor der Einwilligung aussehen.', 'dsap-cookie' )
+							. '</p></div>';
+					}
+
+					if ( ! empty( $scan['fehler'] ) ) {
+						echo '<p class="description">' . esc_html__( 'Nicht erreichbar:', 'dsap-cookie' ) . ' ' . esc_html( $scan['fehler'] ) . '</p>';
 					}
 				}
 			}
 			$scanknopf = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_scan=1' ), 'dsapc_scan' );
 			?>
-			<p><a href="<?php echo esc_url( $scanknopf ); ?>" class="button"><?php esc_html_e( 'Startseite jetzt prüfen', 'dsap-cookie' ); ?></a></p>
+			<p><a href="<?php echo esc_url( $scanknopf ); ?>" class="button button-primary"><?php esc_html_e( 'Website jetzt prüfen und Dienste übernehmen', 'dsap-cookie' ); ?></a></p>
 
 			<?php $cs = DSAPC_Cache::status(); ?>
 			<?php if ( $cs['zeit'] ) : ?>

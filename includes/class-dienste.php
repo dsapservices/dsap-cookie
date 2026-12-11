@@ -205,12 +205,63 @@ class DSAPC_Dienste {
 			),
 		);
 
+		// Eigene Dienste aus den Einstellungen, fuer alles, was der Katalog
+		// nicht kennt. Eine Zeile je Dienst: host | Name | gruppe | Anbieter
+		foreach ( self::eigene() as $id => $dienst ) {
+			$katalog[ $id ] = $dienst;
+		}
+
 		/**
-		 * Erlaubt es, kundenspezifische Dienste zu ergänzen.
+		 * Erlaubt es, kundenspezifische Dienste im Code zu ergänzen.
 		 *
 		 * @param array $katalog Der Dienste-Katalog.
 		 */
 		return apply_filters( 'dsapc_dienste', $katalog );
+	}
+
+	/**
+	 * Selbst eingetragene Dienste.
+	 *
+	 * Damit laesst sich jeder Dienst ergaenzen, den der Katalog nicht kennt,
+	 * ohne dass das Plugin geaendert werden muss.
+	 *
+	 * @return array<string,array<string,mixed>>
+	 */
+	public static function eigene() {
+		$roh   = (string) DSAPC_Einstellungen::holen( 'eigene_dienste', '' );
+		$aus   = array();
+		$gruppen = array_keys( self::gruppen() );
+
+		foreach ( preg_split( '/\r\n|\r|\n/', $roh ) as $zeile ) {
+			$zeile = trim( $zeile );
+			if ( '' === $zeile || 0 === strpos( $zeile, '#' ) ) {
+				continue;
+			}
+			$teile  = array_map( 'trim', explode( '|', $zeile ) );
+			$host   = strtolower( $teile[0] );
+			if ( '' === $host ) {
+				continue;
+			}
+			$name   = isset( $teile[1] ) && '' !== $teile[1] ? $teile[1] : $host;
+			$gruppe = isset( $teile[2] ) && in_array( $teile[2], $gruppen, true ) ? $teile[2] : 'medien';
+			$anbiet = isset( $teile[3] ) && '' !== $teile[3] ? $teile[3] : $name;
+
+			$id = 'eigen-' . sanitize_key( str_replace( '.', '-', $host ) );
+
+			$aus[ $id ] = array(
+				'gruppe'      => $gruppe,
+				'name'        => $name,
+				'anbieter'    => $anbiet,
+				'anschrift'   => '',
+				'zweck'       => __( 'Vom Betreiber dieser Website eingetragener Dienst.', 'dsap-cookie' ),
+				'daten'       => __( 'Mindestens die IP-Adresse und die Browserkennung.', 'dsap-cookie' ),
+				'cookies'     => __( 'siehe Datenschutzerklärung des Anbieters', 'dsap-cookie' ),
+				'datenschutz' => '',
+				'drittland'   => '',
+				'hosts'       => array( $host ),
+			);
+		}
+		return $aus;
 	}
 
 	/**
@@ -270,68 +321,230 @@ class DSAPC_Dienste {
 	 * @return array<string,mixed> gefunden, gedeckt, ungedeckt, fehler
 	 */
 	public static function scan() {
-		$antwort = wp_remote_get(
-			add_query_arg( 'dsapc_scan', time(), home_url( '/' ) ),
-			array(
-				'timeout'   => 20,
-				'sslverify' => false,
-				'headers'   => array( 'User-Agent' => 'Mozilla/5.0 (compatible; CookieBannerScan/1.0)' ),
-			)
-		);
+		$seiten = self::seiten_fuer_scan();
+		$eigener = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
 
-		if ( is_wp_error( $antwort ) ) {
-			return array( 'fehler' => $antwort->get_error_message() );
-		}
+		$fremde   = array(); // host => array( seiten )
+		$geprueft = array();
+		$fehler   = array();
 
-		$html = (string) wp_remote_retrieve_body( $antwort );
-		if ( '' === $html ) {
-			return array( 'fehler' => __( 'Die Startseite lieferte keinen Inhalt.', 'dsap-cookie' ) );
-		}
-
-		// Alle fremden Adressen aus src und href einsammeln.
-		$eigener = wp_parse_url( home_url(), PHP_URL_HOST );
-		preg_match_all( '#(?:src|href)\s*=\s*["\']https?://([^/"\']+)#i', $html, $treffer );
-
-		$fremde = array();
-		foreach ( array_unique( $treffer[1] ) as $host ) {
-			$host = strtolower( $host );
-			if ( $host === $eigener || false !== strpos( $host, $eigener ) ) {
+		foreach ( $seiten as $titel => $adresse ) {
+			$antwort = wp_remote_get(
+				add_query_arg( 'dsapc_scan', time(), $adresse ),
+				array(
+					'timeout'   => 20,
+					'sslverify' => false,
+					'headers'   => array( 'User-Agent' => 'Mozilla/5.0 (compatible; CookieBannerScan/1.0)' ),
+				)
+			);
+			if ( is_wp_error( $antwort ) ) {
+				$fehler[] = $titel . ': ' . $antwort->get_error_message();
 				continue;
 			}
-			// Reine Angaben ohne Datenabruf ueberspringen.
-			if ( in_array( $host, array( 'gmpg.org', 'www.w3.org', 'schema.org' ), true ) ) {
+			$html = (string) wp_remote_retrieve_body( $antwort );
+			if ( '' === $html ) {
 				continue;
 			}
-			$fremde[] = $host;
-		}
+			$geprueft[ $titel ] = $adresse;
 
-		$aktive   = self::aktive();
-		$gedeckt  = array();
-		$offen    = array();
-
-		foreach ( $fremde as $host ) {
-			$passt = '';
-			foreach ( self::katalog() as $id => $dienst ) {
-				foreach ( (array) ( isset( $dienst['hosts'] ) ? $dienst['hosts'] : array() ) as $muster ) {
-					if ( false !== stripos( $host, (string) preg_replace( '#/.*$#', '', $muster ) ) ) {
-						$passt = $id;
-						break 2;
-					}
+			foreach ( self::hosts_aus_html( $html, $eigener ) as $host ) {
+				if ( ! isset( $fremde[ $host ] ) ) {
+					$fremde[ $host ] = array();
+				}
+				if ( ! in_array( $titel, $fremde[ $host ], true ) ) {
+					$fremde[ $host ][] = $titel;
 				}
 			}
+		}
+
+		if ( empty( $geprueft ) ) {
+			return array( 'fehler' => __( 'Keine Seite konnte geladen werden.', 'dsap-cookie' ) . ' ' . implode( ' | ', $fehler ) );
+		}
+
+		$aktive  = self::aktive();
+		$gedeckt = array();
+		$offen   = array();
+
+		foreach ( $fremde as $host => $wo ) {
+			$passt = self::dienst_fuer_host( $host );
 			if ( '' !== $passt && isset( $aktive[ $passt ] ) ) {
-				$gedeckt[ $host ] = $aktive[ $passt ]['name'];
+				$gedeckt[ $host ] = array( 'dienst' => $aktive[ $passt ]['name'], 'wo' => $wo );
 			} else {
-				$offen[ $host ] = $passt; // leer = im Katalog unbekannt
+				$offen[ $host ] = array( 'dienst' => $passt, 'wo' => $wo );
 			}
 		}
 
 		return array(
-			'gefunden'  => $fremde,
+			'geprueft'  => $geprueft,
+			'gefunden'  => array_keys( $fremde ),
 			'gedeckt'   => $gedeckt,
 			'ungedeckt' => $offen,
-			'fehler'    => '',
+			'fehler'    => $fehler ? implode( ' | ', $fehler ) : '',
 		);
+	}
+
+	/**
+	 * Welche Seiten der Scan ansieht.
+	 *
+	 * Die Startseite allein genuegt nicht. Kontaktformulare, Karten und
+	 * Bewertungen stehen fast immer auf Unterseiten (Simone, 11.12.2026).
+	 * Deshalb Startseite plus alle Seiten im Menue plus die ueblichen
+	 * Verdaechtigen, dazu der neueste Beitrag.
+	 *
+	 * @return array<string,string> Titel => Adresse
+	 */
+	private static function seiten_fuer_scan() {
+		$liste = array( __( 'Startseite', 'dsap-cookie' ) => home_url( '/' ) );
+
+		// Alles aus den Menues, dort steht, was Besucher wirklich aufrufen.
+		foreach ( (array) get_nav_menu_locations() as $menue_id ) {
+			foreach ( (array) wp_get_nav_menu_items( $menue_id ) as $punkt ) {
+				if ( empty( $punkt->url ) || count( $liste ) >= 25 ) {
+					continue;
+				}
+				if ( false === strpos( $punkt->url, home_url() ) ) {
+					continue; // externer Link
+				}
+				$liste[ $punkt->title ] = $punkt->url;
+			}
+		}
+
+		// Seiten, die erfahrungsgemaess Formulare, Karten oder Bewertungen haben.
+		foreach ( array( 'kontakt', 'contact', 'impressum', 'datenschutz', 'anfahrt', 'standort', 'ueber-uns', 'team' ) as $slug ) {
+			if ( count( $liste ) >= 25 ) {
+				break;
+			}
+			$seite = get_page_by_path( $slug );
+			if ( $seite ) {
+				$liste[ get_the_title( $seite ) ] = (string) get_permalink( $seite );
+			}
+		}
+
+		// Ein Beitrag, wegen eingebetteter Videos im Blog.
+		$beitraege = get_posts( array( 'numberposts' => 1, 'post_status' => 'publish' ) );
+		if ( $beitraege ) {
+			$liste[ __( 'Neuester Beitrag', 'dsap-cookie' ) ] = (string) get_permalink( $beitraege[0] );
+		}
+
+		return array_slice( $liste, 0, 25, true );
+	}
+
+	/**
+	 * Holt nur Adressen, die wirklich geladen werden.
+	 *
+	 * ⛔ Nicht einfach jede Adresse im Quelltext nehmen. Am 11.12.2026 meldete
+	 * der Scan auf makler-viechtach.de den Server `server.cpprotect1.de` als
+	 * fremden Dienst. Das war der interne Name desselben Hosters, der nur als
+	 * Text in den strukturierten Daten von Rank Math stand und nie geladen wird.
+	 *
+	 * @param string $html    Quelltext.
+	 * @param string $eigener Eigener Hostname.
+	 * @return string[]
+	 */
+	private static function hosts_aus_html( $html, $eigener ) {
+		$gefunden = array();
+
+		// Nur Tags, die tatsaechlich etwas nachladen.
+		preg_match_all(
+			'#<(?:script|iframe|img|link|source|video|audio|embed)\b[^>]*?\s(?:src|href|data-src)\s*=\s*["\']https?://([^/"\']+)([^"\']*)#i',
+			$html,
+			$treffer,
+			PREG_SET_ORDER
+		);
+
+		foreach ( $treffer as $t ) {
+			$host = strtolower( $t[1] );
+			$pfad = isset( $t[2] ) ? $t[2] : '';
+
+			if ( '' === $host || $host === $eigener ) {
+				continue;
+			}
+			// Gleiche Seite unter anderem Namen, etwa der interne Hostername des Hosters.
+			if ( false !== strpos( $host, $eigener ) || false !== strpos( $eigener, $host ) ) {
+				continue;
+			}
+			if ( false !== strpos( $pfad, '/wp-content/' ) || false !== strpos( $pfad, '/wp-includes/' ) ) {
+				continue;
+			}
+			// Reine Angaben ohne Datenabruf.
+			if ( in_array( $host, array( 'gmpg.org', 'www.w3.org', 'schema.org', 'purl.org', 'ogp.me' ), true ) ) {
+				continue;
+			}
+			if ( in_array( $host, self::ignorierte_hosts(), true ) ) {
+				continue;
+			}
+			$gefunden[] = $host;
+		}
+
+		return array_values( array_unique( $gefunden ) );
+	}
+
+	/**
+	 * Hosts, die der Betreiber als unbedenklich eingetragen hat.
+	 *
+	 * @return string[]
+	 */
+	public static function ignorierte_hosts() {
+		$roh = (string) DSAPC_Einstellungen::holen( 'ignorierte_hosts', '' );
+		$aus = array();
+		foreach ( preg_split( '/[\s,]+/', $roh ) as $h ) {
+			$h = strtolower( trim( $h ) );
+			if ( '' !== $h ) {
+				$aus[] = $h;
+			}
+		}
+		return $aus;
+	}
+
+	/**
+	 * Welcher Dienst gehoert zu diesem Hostnamen.
+	 *
+	 * @param string $host Hostname.
+	 * @return string Dienst-Kennung oder leer.
+	 */
+	public static function dienst_fuer_host( $host ) {
+		foreach ( self::katalog() as $id => $dienst ) {
+			foreach ( (array) ( isset( $dienst['hosts'] ) ? $dienst['hosts'] : array() ) as $muster ) {
+				$nur_host = (string) preg_replace( '#/.*$#', '', $muster );
+				if ( '' !== $nur_host && false !== stripos( $host, $nur_host ) ) {
+					return $id;
+				}
+			}
+		}
+		return '';
+	}
+
+	/**
+	 * Kreuzt alle Dienste an, die der Scan gefunden hat.
+	 *
+	 * Simone muss nicht auswendig wissen, was auf einer Website eingebunden ist.
+	 * Der Scan weiss es, also setzt er die Haken auch selbst.
+	 *
+	 * @param array $scan Ergebnis von scan().
+	 * @return string[] Namen der neu angekreuzten Dienste.
+	 */
+	public static function uebernehmen( $scan ) {
+		if ( ! empty( $scan['fehler'] ) && empty( $scan['gefunden'] ) ) {
+			return array();
+		}
+		$alle = wp_parse_args( (array) get_option( DSAPC_Einstellungen::OPTION, array() ), DSAPC_Einstellungen::standard() );
+		$ein  = (array) $alle['dienste'];
+		$neu  = array();
+
+		foreach ( (array) $scan['gefunden'] as $host ) {
+			$id = self::dienst_fuer_host( $host );
+			if ( '' !== $id && ! in_array( $id, $ein, true ) ) {
+				$ein[]        = $id;
+				$katalog      = self::katalog();
+				$neu[]        = $katalog[ $id ]['name'];
+			}
+		}
+
+		if ( $neu ) {
+			$alle['dienste'] = array_values( array_unique( $ein ) );
+			update_option( DSAPC_Einstellungen::OPTION, $alle );
+		}
+		return $neu;
 	}
 
 	/**
