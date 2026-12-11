@@ -123,6 +123,46 @@ class DSAPC_Dienste {
 				'hosts'       => array( 'googleadservices.com', 'doubleclick.net' ),
 			),
 
+			'jetpack-stats' => array(
+				'gruppe'      => 'statistik',
+				'name'        => __( 'Jetpack Statistik', 'dsap-cookie' ),
+				'anbieter'    => 'Aut O’Mattic A8C Ireland Ltd.',
+				'anschrift'   => 'Grand Canal Dock, 25 Herbert Pl, Dublin, D02 AY86, Irland',
+				'zweck'       => __( 'Zählt Besuche und Seitenaufrufe für die Statistik im WordPress-Backend.', 'dsap-cookie' ),
+				'daten'       => __( 'IP-Adresse, Browserkennung, aufgerufene Seiten, Verweisquelle.', 'dsap-cookie' ),
+				'cookies'     => __( 'Zählpixel ohne eigenes Cookie', 'dsap-cookie' ),
+				'datenschutz' => 'https://automattic.com/privacy/',
+				'drittland'   => 'dpf',
+				'hosts'       => array( 'stats.wp.com', 'pixel.wp.com' ),
+			),
+
+			'cdn-skripte' => array(
+				'gruppe'      => 'medien',
+				'name'        => __( 'Externe Skript-Ablagen (CDN)', 'dsap-cookie' ),
+				'anbieter'    => __( 'Cloudflare, jsDelivr, unpkg und ähnliche', 'dsap-cookie' ),
+				'anschrift'   => '101 Townsend St., San Francisco, CA 94107, USA',
+				'zweck'       => __( 'Lädt Programmbausteine und Schriften von einem fremden Server statt von dieser Website.', 'dsap-cookie' ),
+				'daten'       => __( 'IP-Adresse, Browserkennung, aufgerufene Adresse.', 'dsap-cookie' ),
+				'cookies'     => __( 'in der Regel keine', 'dsap-cookie' ),
+				'datenschutz' => 'https://www.cloudflare.com/privacypolicy/',
+				'drittland'   => 'dpf',
+				'hinweis'     => __( 'Besser: die Dateien lokal einbinden, dann entfällt dieser Dienst. Gesperrt kann es sein, dass einzelne Funktionen der Seite nicht laufen.', 'dsap-cookie' ),
+				'hosts'       => array( 'cdnjs.cloudflare.com', 'cdn.jsdelivr.net', 'unpkg.com', 'ajax.googleapis.com', 'use.fontawesome.com', 'cdn.rawgit.com', 'stackpath.bootstrapcdn.com', 'maxcdn.bootstrapcdn.com' ),
+			),
+
+			'gravatar' => array(
+				'gruppe'      => 'medien',
+				'name'        => 'Gravatar',
+				'anbieter'    => 'Aut O’Mattic A8C Ireland Ltd.',
+				'anschrift'   => 'Grand Canal Dock, 25 Herbert Pl, Dublin, D02 AY86, Irland',
+				'zweck'       => __( 'Zeigt Profilbilder zu Kommentaren an.', 'dsap-cookie' ),
+				'daten'       => __( 'IP-Adresse, Browserkennung, verschlüsselte E-Mail-Adresse.', 'dsap-cookie' ),
+				'cookies'     => __( 'in der Regel keine', 'dsap-cookie' ),
+				'datenschutz' => 'https://automattic.com/privacy/',
+				'drittland'   => 'dpf',
+				'hosts'       => array( 'gravatar.com', 'secure.gravatar.com' ),
+			),
+
 			'meta-pixel' => array(
 				'gruppe'      => 'marketing',
 				'name'        => __( 'Meta-Pixel', 'dsap-cookie' ),
