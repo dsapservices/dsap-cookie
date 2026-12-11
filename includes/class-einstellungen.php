@@ -237,10 +237,32 @@ class DSAPC_Einstellungen {
 				</div>
 			<?php endif; ?>
 
+			<?php
+			/*
+			 * Reiter statt einer endlos langen Seite (Simone, 11.12.2026).
+			 * Alle Tafeln bleiben im selben Formular, deshalb wird beim Speichern
+			 * weiterhin alles auf einmal uebernommen, egal welcher Reiter offen ist.
+			 */
+			$reiter = array(
+				'betrieb'  => __( 'Betrieb', 'dsap-cookie' ),
+				'aussehen' => __( 'Aussehen', 'dsap-cookie' ),
+				'dienste'  => __( 'Seiten & Dienste', 'dsap-cookie' ),
+				'pruefung' => __( 'Prüfung', 'dsap-cookie' ),
+				'technik'  => __( 'Aktualisierung & Nachweis', 'dsap-cookie' ),
+			);
+			?>
+			<h2 class="nav-tab-wrapper" style="margin-bottom:18px">
+				<?php foreach ( $reiter as $schluessel => $titel ) : ?>
+					<a href="#dsapc-<?php echo esc_attr( $schluessel ); ?>"
+						class="nav-tab" data-dsapc-reiter="<?php echo esc_attr( $schluessel ); ?>"><?php echo esc_html( $titel ); ?></a>
+				<?php endforeach; ?>
+			</h2>
+
 			<form method="post" action="options.php">
 				<?php settings_fields( 'dsapc_gruppe' ); ?>
 				<?php $n = self::OPTION; ?>
 
+				<div class="dsapc-tafel" data-dsapc-tafel="betrieb">
 				<h2><?php esc_html_e( 'Betrieb', 'dsap-cookie' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<tr>
@@ -267,6 +289,9 @@ class DSAPC_Einstellungen {
 					</tr>
 				</table>
 
+				</div><!-- Ende Reiter Betrieb -->
+
+				<div class="dsapc-tafel" data-dsapc-tafel="aussehen">
 				<h2><?php esc_html_e( 'Aussehen', 'dsap-cookie' ); ?></h2>
 				<?php
 				$farbfund = get_transient( 'dsapc_farbfund' );
@@ -372,6 +397,9 @@ class DSAPC_Einstellungen {
 					</tr>
 				</table>
 
+				</div><!-- Ende Reiter Aussehen -->
+
+				<div class="dsapc-tafel" data-dsapc-tafel="dienste">
 				<h2><?php esc_html_e( 'Pflichtseiten', 'dsap-cookie' ); ?></h2>
 				<table class="form-table" role="presentation">
 					<?php
@@ -455,11 +483,19 @@ class DSAPC_Einstellungen {
 				</table>
 
 				<h2><?php esc_html_e( 'Google-Tag', 'dsap-cookie' ); ?></h2>
+				<div class="notice notice-info inline" style="margin:12px 0">
+					<p>
+						<strong><?php esc_html_e( 'Dieses Feld bleibt in den meisten Fällen absichtlich leer.', 'dsap-cookie' ); ?></strong><br>
+						<?php esc_html_e( 'Der Google-Tag ist auf fast allen Websites bereits eingebaut, über das Theme, Rank Math oder den Google Tag Manager. Dann muss er hier nicht noch einmal eingetragen werden. Es reicht, bei den Diensten "Google Analytics" anzukreuzen, damit das Plugin den vorhandenen Tag bis zur Einwilligung zurückhält.', 'dsap-cookie' ); ?><br>
+						<?php esc_html_e( 'Eine Mess-ID gehört nur dann hier hinein, wenn die Website noch gar keinen Google-Tag hat und das Plugin ihn selbst laden soll.', 'dsap-cookie' ); ?><br>
+						<em><?php esc_html_e( 'Ein leeres Feld ist also kein Versäumnis, sondern der Normalfall.', 'dsap-cookie' ); ?></em>
+					</p>
+				</div>
 				<table class="form-table" role="presentation">
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Mess-ID', 'dsap-cookie' ); ?></th>
-						<td><input type="text" class="regular-text" name="<?php echo esc_attr( $n ); ?>[mess_id]" value="<?php echo esc_attr( $e['mess_id'] ); ?>" placeholder="G-XXXXXXXXXX">
-						<p class="description"><?php esc_html_e( 'Leer lassen, wenn kein Google-Tag eingebunden werden soll. Der Tag lädt erst nach Einwilligung.', 'dsap-cookie' ); ?></p></td>
+						<td><input type="text" class="regular-text" name="<?php echo esc_attr( $n ); ?>[mess_id]" value="<?php echo esc_attr( $e['mess_id'] ); ?>" placeholder="<?php esc_attr_e( 'leer lassen, wenn der Tag schon in der Website steckt', 'dsap-cookie' ); ?>">
+						<p class="description"><?php esc_html_e( 'Nur ausfüllen, wenn die Website noch keinen Google-Tag hat. Der Tag lädt dann erst nach Einwilligung.', 'dsap-cookie' ); ?></p></td>
 					</tr>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Nur auf diesen Adressen', 'dsap-cookie' ); ?></th>
@@ -468,10 +504,13 @@ class DSAPC_Einstellungen {
 					</tr>
 				</table>
 
+				</div><!-- Ende Reiter Seiten & Dienste -->
+
+				<?php // Der Speichern-Knopf steht ausserhalb der Tafeln und ist damit immer sichtbar. ?>
 				<?php submit_button( __( 'Einstellungen speichern', 'dsap-cookie' ) ); ?>
 			</form>
 
-			<hr>
+			<div class="dsapc-tafel" data-dsapc-tafel="pruefung">
 			<h2><?php esc_html_e( 'Prüfung der Website', 'dsap-cookie' ); ?></h2>
 			<p class="description">
 				<?php esc_html_e( 'Geht die Startseite, alle Seiten aus den Menüs, Kontakt, Impressum, Datenschutz und den neuesten Beitrag durch und sieht nach, welche fremden Server dort wirklich etwas nachladen. Gefundene Dienste werden gleich angekreuzt, es muss niemand auswendig wissen, was eingebunden ist.', 'dsap-cookie' ); ?>
@@ -562,7 +601,9 @@ class DSAPC_Einstellungen {
 				</p>
 			<?php endif; ?>
 
-			<hr>
+			</div><!-- Ende Reiter Prüfung -->
+
+			<div class="dsapc-tafel" data-dsapc-tafel="technik">
 			<h2><?php esc_html_e( 'Selbstaktualisierung', 'dsap-cookie' ); ?></h2>
 			<?php
 			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
@@ -669,8 +710,7 @@ class DSAPC_Einstellungen {
 			</table>
 			<p><a href="<?php echo esc_url( $knopf ); ?>" class="button"><?php esc_html_e( 'Jetzt prüfen', 'dsap-cookie' ); ?></a></p>
 
-			<hr>
-			<h2><?php esc_html_e( 'Nachweis', 'dsap-cookie' ); ?></h2>
+			<h2 style="margin-top:28px"><?php esc_html_e( 'Nachweis', 'dsap-cookie' ); ?></h2>
 			<p>
 				<?php
 				printf(
@@ -685,6 +725,63 @@ class DSAPC_Einstellungen {
 			<p class="description">
 				<?php esc_html_e( 'Ändert sich die Liste der Dienste, ändert sich die Fassung und alle Besucher werden erneut gefragt. Das ist so gewollt, eine alte Einwilligung gilt nicht für eine neue Liste.', 'dsap-cookie' ); ?>
 			</p>
+			</div><!-- Ende Reiter Aktualisierung & Nachweis -->
+
+			<style>
+				.dsapc-tafel { display: none; }
+				.dsapc-tafel.dsapc-offen { display: block; }
+				.dsapc-tafel > h2:first-child { margin-top: 0; }
+			</style>
+			<script>
+			( function () {
+				var reiter = document.querySelectorAll( '[data-dsapc-reiter]' );
+				var tafeln = document.querySelectorAll( '[data-dsapc-tafel]' );
+				if ( ! reiter.length || ! tafeln.length ) { return; }
+
+				// Auf diesen Reitern gibt es nichts zu speichern, der Knopf verschwindet.
+				var ohneSpeichern = [ 'pruefung', 'technik' ];
+				var speichern = document.querySelector( 'form p.submit' );
+
+				function zeigen( name ) {
+					tafeln.forEach( function ( t ) {
+						t.classList.toggle( 'dsapc-offen', t.getAttribute( 'data-dsapc-tafel' ) === name );
+					} );
+					reiter.forEach( function ( r ) {
+						r.classList.toggle( 'nav-tab-active', r.getAttribute( 'data-dsapc-reiter' ) === name );
+					} );
+					if ( speichern ) {
+						speichern.style.display = ohneSpeichern.indexOf( name ) === -1 ? '' : 'none';
+					}
+					try { window.sessionStorage.setItem( 'dsapc_reiter', name ); } catch ( e ) {}
+				}
+
+				reiter.forEach( function ( r ) {
+					r.addEventListener( 'click', function ( e ) {
+						e.preventDefault();
+						zeigen( r.getAttribute( 'data-dsapc-reiter' ) );
+					} );
+				} );
+
+				// Nach dem Speichern oder einer Pruefung denselben Reiter wieder zeigen.
+				var start = '';
+				if ( window.location.hash ) {
+					start = window.location.hash.replace( '#dsapc-', '' );
+				}
+				if ( ! start ) {
+					try { start = window.sessionStorage.getItem( 'dsapc_reiter' ) || ''; } catch ( e ) {}
+				}
+				var suchstring = window.location.search;
+				if ( suchstring.indexOf( 'dsapc_scan' ) !== -1 ) { start = 'pruefung'; }
+				if ( suchstring.indexOf( 'dsapc_jetzt' ) !== -1 || suchstring.indexOf( 'dsapc_pruefen' ) !== -1 ) { start = 'technik'; }
+				if ( suchstring.indexOf( 'dsapc_farben' ) !== -1 ) { start = 'aussehen'; }
+
+				var gueltig = false;
+				tafeln.forEach( function ( t ) {
+					if ( t.getAttribute( 'data-dsapc-tafel' ) === start ) { gueltig = true; }
+				} );
+				zeigen( gueltig ? start : 'betrieb' );
+			} )();
+			</script>
 		</div>
 		<?php
 	}
