@@ -548,6 +548,37 @@ class DSAPC_Dienste {
 	}
 
 	/**
+	 * Ein Absatz zur Verarbeitung ausserhalb der EU, passend zu den Diensten,
+	 * die auf dieser Website tatsaechlich eingeschaltet sind.
+	 *
+	 * ⛔ Nicht pauschal Art. 49 behaupten. Google und Cloudflare sind nach dem
+	 * EU-US Data Privacy Framework zertifiziert, dafuer gilt der
+	 * Angemessenheitsbeschluss nach Art. 45. Art. 49 gilt nur fuer Anbieter
+	 * ohne Angemessenheitsbeschluss. Steht so im Hausstandard
+	 * (Skill cookie-hinweis-eigenbau, Abschnitt 6, Punkt 10).
+	 *
+	 * @return string
+	 */
+	public static function drittland_absatz() {
+		$arten = array();
+		foreach ( self::aktive() as $dienst ) {
+			if ( ! empty( $dienst['drittland'] ) ) {
+				$arten[ $dienst['drittland'] ] = true;
+			}
+		}
+
+		if ( isset( $arten['art49'] ) ) {
+			return __( 'Einige Dienste verarbeiten personenbezogene Daten außerhalb der Europäischen Union, unter anderem in den USA. Für einen Teil dieser Anbieter liegt kein Angemessenheitsbeschluss der EU-Kommission vor. Mit Ihrer Einwilligung willigen Sie zugleich in diese Übermittlung nach Art. 49 Abs. 1 lit. a DSGVO ein und nehmen in Kauf, dass dort Behörden auf die Daten zugreifen können, ohne dass dagegen wirksam vorgegangen werden kann.', 'dsap-cookie' );
+		}
+
+		if ( isset( $arten['dpf'] ) ) {
+			return __( 'Einige Dienste verarbeiten personenbezogene Daten in den USA. Die betreffenden Anbieter sind nach dem EU-US Data Privacy Framework zertifiziert, für das ein Angemessenheitsbeschluss der EU-Kommission nach Art. 45 DSGVO vorliegt. Welche Dienste das betrifft, sehen Sie unter den Datenschutz-Präferenzen.', 'dsap-cookie' );
+		}
+
+		return __( 'Einige Dienste verarbeiten personenbezogene Daten außerhalb der Europäischen Union. Welche Dienste das betrifft, sehen Sie unter den Datenschutz-Präferenzen.', 'dsap-cookie' );
+	}
+
+	/**
 	 * Text für den Drittland-Hinweis.
 	 *
 	 * @param string $art Kennung der Art.

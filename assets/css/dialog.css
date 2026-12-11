@@ -45,8 +45,12 @@
 	padding: 28px;
 	box-shadow: 0 18px 50px rgba(0, 0, 0, .3);
 	font-family: inherit;
-	font-size: 15px;
-	line-height: 1.6;
+	/*
+	 * Kleiner und enger als der Seitentext: Der Hinweis ist Pflichttext, kein
+	 * Inhalt. Zu gross wirkt er erschlagend (Simone, 11.12.2026).
+	 */
+	font-size: 14px;
+	line-height: 1.55;
 }
 
 .zst-logo { max-width: 140px; height: auto; margin-bottom: 14px; }
@@ -59,7 +63,11 @@
 }
 .zst-titel:focus { outline: none; }
 
-.zst-fenster p { margin: 0 0 10px; }
+.zst-fenster p { margin: 0 0 12px; }
+.zst-fenster p:last-of-type { margin-bottom: 0; }
+
+/* Erster Satz etwas kraeftiger, der Rest laeuft als Fliesstext durch. */
+.zst-einleitung { font-weight: 600; }
 
 /*
  * Beide Knoepfe sind bewusst gleich gross, gleich farbig und teilen sich eine

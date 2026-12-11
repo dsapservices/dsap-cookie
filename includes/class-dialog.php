@@ -202,11 +202,20 @@ class DSAPC_Dialog {
 
 					<h2 class="zst-titel" id="zst-titel" tabindex="-1"><?php esc_html_e( 'Datenschutz-Präferenz', 'dsap-cookie' ); ?></h2>
 
-					<p><?php esc_html_e( 'Wir verwenden auf dieser Website Dienste, die personenbezogene Daten verarbeiten, zum Beispiel Ihre IP-Adresse. Einige davon sind für den Betrieb nötig, andere helfen uns, die Website zu verbessern.', 'dsap-cookie' ); ?></p>
-					<p><?php esc_html_e( 'Ihre Einwilligung ist freiwillig, für die Nutzung dieser Website nicht erforderlich und jederzeit widerrufbar.', 'dsap-cookie' ); ?></p>
-					<p><?php esc_html_e( 'Wenn Sie unter 16 Jahre alt sind, fragen Sie bitte Ihre Eltern oder Erziehungsberechtigten um Erlaubnis.', 'dsap-cookie' ); ?></p>
+					<?php
+					/*
+					 * Ein durchlaufender Text statt vieler kurzer Absaetze
+					 * (Simone, 11.12.2026: "So liest es sich unterbrochen statt
+					 * wie ein Fliesstext"). Keine Links im Text, die stehen
+					 * unten in der Fusszeile.
+					 */
+					?>
+					<p class="zst-einleitung"><?php esc_html_e( 'Wir holen Ihre Einwilligung ein, bevor Dienste geladen werden, die personenbezogene Daten verarbeiten.', 'dsap-cookie' ); ?></p>
+
+					<p><?php esc_html_e( 'Wir verwenden Cookies und ähnliche Technologien auf dieser Website. Einige davon sind für den Betrieb notwendig, andere helfen uns, die Website und Ihre Erfahrung zu verbessern. Dabei können personenbezogene Daten verarbeitet werden, zum Beispiel Ihre IP-Adresse. Ihre Einwilligung ist freiwillig, für die Nutzung dieser Website nicht erforderlich und jederzeit widerrufbar. Wenn Sie unter 16 Jahre alt sind, fragen Sie bitte Ihre Eltern oder Erziehungsberechtigten um Erlaubnis. Bitte beachten Sie, dass je nach Ihrer Auswahl möglicherweise nicht alle Funktionen der Website zur Verfügung stehen.', 'dsap-cookie' ); ?></p>
+
 					<?php if ( $drittland ) : ?>
-						<p><?php esc_html_e( 'Mit Ihrer Einwilligung können Daten auch außerhalb der Europäischen Union verarbeitet werden. Welche Dienste das betrifft, sehen Sie unter den Datenschutz-Präferenzen.', 'dsap-cookie' ); ?></p>
+						<p><?php echo esc_html( DSAPC_Dienste::drittland_absatz() ); ?></p>
 					<?php endif; ?>
 
 					<?php if ( DSAPC_Einstellungen::holen( 'einstieg_gruppen', false ) ) : ?>
