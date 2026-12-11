@@ -249,16 +249,36 @@ class DSAPC_Einstellungen {
 		// Website prüfen und gefundene Dienste übernehmen.
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		if ( isset( $_GET['dsapc_scan'] ) && check_admin_referer( 'dsapc_scan' ) ) {
-			$scan = DSAPC_Dienste::scan();
-			$neu  = array();
+			$scan      = DSAPC_Dienste::scan();
+			$neu       = array();
+			$ergaenzt  = array();
+
 			if ( empty( $scan['fehler'] ) || ! empty( $scan['geprueft'] ) ) {
+				// 1. Bekannte Dienste ankreuzen.
 				$neu = DSAPC_Dienste::uebernehmen( $scan );
-				if ( $neu ) {
-					// Nach dem Ankreuzen neu bewerten, sonst stimmt die Liste nicht.
-					$scan = DSAPC_Dienste::scan();
+
+				/*
+				 * 2. Unbekannte Server selbst eintragen, statt eine Textzeile
+				 * zum Abtippen vorzuschlagen (Simone, 11.12.2026).
+				 */
+				$unbekannt = array();
+				foreach ( (array) $scan['ungedeckt'] as $host => $info ) {
+					if ( empty( $info['dienst'] ) ) {
+						$unbekannt[] = $host;
+					}
+				}
+				$ergaenzt = DSAPC_Dienste::unbekannte_eintragen( $unbekannt );
+
+				if ( $neu || $ergaenzt ) {
+					// 3. Die neu eingetragenen Dienste ankreuzen und neu bewerten.
+					$scan  = DSAPC_Dienste::scan();
+					$neu   = array_merge( $neu, DSAPC_Dienste::uebernehmen( $scan ) );
+					$scan  = DSAPC_Dienste::scan();
 				}
 			}
-			$scan['_neu'] = $neu;
+
+			$scan['_neu']      = array_values( array_unique( $neu ) );
+			$scan['_ergaenzt'] = $ergaenzt;
 			set_transient( 'dsapc_scanergebnis', $scan, 120 );
 			self::zurueck( 'pruefung' );
 		}
@@ -578,7 +598,16 @@ class DSAPC_Einstellungen {
 			$scan = get_transient( 'dsapc_scanergebnis' );
 			if ( $scan ) {
 				delete_transient( 'dsapc_scanergebnis' );
-				$neu = isset( $scan['_neu'] ) ? $scan['_neu'] : array();
+				$neu      = isset( $scan['_neu'] ) ? $scan['_neu'] : array();
+				$ergaenzt = isset( $scan['_ergaenzt'] ) ? $scan['_ergaenzt'] : array();
+
+				if ( $ergaenzt ) {
+					echo '<div class="notice notice-info inline"><p><strong>'
+						. esc_html__( 'Neu in den Katalog aufgenommen:', 'dsap-cookie' ) . '</strong> '
+						. esc_html( implode( ', ', $ergaenzt ) ) . '. '
+						. esc_html__( 'Diese Server waren unbekannt und stehen jetzt unter "Seiten & Dienste" bei den eigenen Diensten. Dort lassen sich Name, Gruppe und Anbieter anpassen.', 'dsap-cookie' )
+						. '</p></div>';
+				}
 				if ( $neu ) {
 					echo '<div class="notice notice-success inline"><p><strong>'
 						. esc_html__( 'Automatisch angekreuzt:', 'dsap-cookie' ) . '</strong> '

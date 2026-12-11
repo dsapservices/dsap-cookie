@@ -277,11 +277,20 @@ class DSAPC_Dienste {
 			if ( '' === $zeile || 0 === strpos( $zeile, '#' ) ) {
 				continue;
 			}
-			$teile  = array_map( 'trim', explode( '|', $zeile ) );
-			$host   = strtolower( $teile[0] );
-			if ( '' === $host ) {
+			$teile = array_map( 'trim', explode( '|', $zeile ) );
+
+			// Im ersten Feld duerfen mehrere Hosts stehen, durch Komma getrennt.
+			$hosts = array();
+			foreach ( explode( ',', $teile[0] ) as $h ) {
+				$h = strtolower( trim( $h ) );
+				if ( '' !== $h ) {
+					$hosts[] = $h;
+				}
+			}
+			if ( empty( $hosts ) ) {
 				continue;
 			}
+			$host   = $hosts[0];
 			$name   = isset( $teile[1] ) && '' !== $teile[1] ? $teile[1] : $host;
 			$gruppe = isset( $teile[2] ) && in_array( $teile[2], $gruppen, true ) ? $teile[2] : 'medien';
 			$anbiet = isset( $teile[3] ) && '' !== $teile[3] ? $teile[3] : $name;
@@ -298,7 +307,7 @@ class DSAPC_Dienste {
 				'cookies'     => __( 'siehe Datenschutzerklärung des Anbieters', 'dsap-cookie' ),
 				'datenschutz' => '',
 				'drittland'   => '',
-				'hosts'       => array( $host ),
+				'hosts'       => $hosts,
 			);
 		}
 		return $aus;
@@ -552,6 +561,94 @@ class DSAPC_Dienste {
 			}
 		}
 		return '';
+	}
+
+	/**
+	 * Leitet aus einem Hostnamen einen lesbaren Namen ab.
+	 *
+	 * widgets.regiondo.net -> Regiondo
+	 * www.beispiel-firma.de -> Beispiel Firma
+	 *
+	 * @param string $host Hostname.
+	 * @return string
+	 */
+	public static function name_aus_host( $host ) {
+		$teile = explode( '.', strtolower( (string) $host ) );
+		// Endung und gaengige Unterbereiche wegwerfen.
+		$weg = array( 'www', 'cdn', 'static', 'assets', 'widgets', 'widget', 'js', 'api', 'img', 'media', 'app', 'secure' );
+		$teile = array_values( array_filter( $teile, static function ( $t ) use ( $weg ) {
+			return ! in_array( $t, $weg, true );
+		} ) );
+		if ( count( $teile ) > 1 ) {
+			array_pop( $teile ); // Endung, etwa de oder net
+		}
+		$kern = end( $teile );
+		if ( ! $kern ) {
+			return (string) $host;
+		}
+		return ucwords( str_replace( array( '-', '_' ), ' ', $kern ) );
+	}
+
+	/**
+	 * Traegt unbekannte Server selbst als eigene Dienste ein.
+	 *
+	 * ⛔ Simone, 11.12.2026: "Wenn wir ohnehin schon einen Scan machen, bei dem
+	 * die Dienste ausfindig gemacht werden, wieso muss ich dann manuell etwas
+	 * nachtragen?" Zu Recht. Der Scan weiss den Hostnamen, also traegt er ihn
+	 * auch ein, statt eine Textzeile zum Abtippen vorzuschlagen.
+	 *
+	 * Hosts derselben Firma werden zu einem Dienst zusammengefasst, etwa
+	 * widgets.regiondo.net und www.regiondo.de zu "Regiondo".
+	 * Gruppe ist "Externe Medien", weil ueber den Zweck nichts bekannt ist.
+	 * Name, Gruppe und Anbieter lassen sich danach jederzeit anpassen.
+	 *
+	 * @param array $hosts Unbekannte Hostnamen.
+	 * @return string[] Namen der neu eingetragenen Dienste.
+	 */
+	public static function unbekannte_eintragen( $hosts ) {
+		$hosts = array_values( array_unique( array_filter( (array) $hosts ) ) );
+		if ( empty( $hosts ) ) {
+			return array();
+		}
+
+		$vorhanden = DSAPC_Einstellungen::holen( 'eigene_dienste', '' );
+		$schon     = array();
+		foreach ( self::eigene() as $dienst ) {
+			foreach ( (array) $dienst['hosts'] as $h ) {
+				$schon[] = strtolower( $h );
+			}
+		}
+
+		// Nach abgeleitetem Namen buendeln, damit aus zwei Hosts ein Dienst wird.
+		$buendel = array();
+		foreach ( $hosts as $host ) {
+			$host = strtolower( $host );
+			if ( in_array( $host, $schon, true ) ) {
+				continue;
+			}
+			$name = self::name_aus_host( $host );
+			if ( ! isset( $buendel[ $name ] ) ) {
+				$buendel[ $name ] = array();
+			}
+			$buendel[ $name ][] = $host;
+		}
+
+		if ( empty( $buendel ) ) {
+			return array();
+		}
+
+		$zeilen = array();
+		foreach ( $buendel as $name => $liste ) {
+			$zeilen[] = implode( ', ', $liste ) . ' | ' . $name . ' | medien';
+		}
+
+		$neu = trim( $vorhanden . "\n" . implode( "\n", $zeilen ) );
+
+		$alle                   = wp_parse_args( (array) get_option( DSAPC_Einstellungen::OPTION, array() ), DSAPC_Einstellungen::standard() );
+		$alle['eigene_dienste'] = $neu;
+		update_option( DSAPC_Einstellungen::OPTION, $alle );
+
+		return array_keys( $buendel );
 	}
 
 	/**
