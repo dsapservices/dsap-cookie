@@ -73,6 +73,11 @@
 	margin: 18px 0 10px;
 }
 
+/*
+ * Die Schriftfarbe auf gefuellten Knoepfen wird berechnet, nicht eingestellt.
+ * Bei einer hellen Kundenfarbe muss sie dunkel sein: weisse Schrift auf Gelb
+ * kann niemand lesen (Fund 11.12.2026, makler-viechtach.de, Hausfarbe #fbc31c).
+ */
 .zst-knopf {
 	flex: 1 1 220px;
 	min-height: 48px;
@@ -80,14 +85,17 @@
 	border: 0;
 	border-radius: 100px;
 	background: var(--zst-akzent, #0D64C2);
-	color: #fff;
+	color: var(--zst-auf-akzent, #fff);
 	font: inherit;
 	font-weight: 600;
 	cursor: pointer;
 	transition: background .15s ease;
 }
 .zst-knopf:hover,
-.zst-knopf:focus-visible { background: var(--zst-akzent-dunkel, #0A4E99); }
+.zst-knopf:focus-visible {
+	background: var(--zst-akzent-dunkel, #0A4E99);
+	color: var(--zst-auf-akzent-hover, #fff);
+}
 
 /*
  * Hervorhebung von "Alle akzeptieren".
@@ -100,31 +108,40 @@
  */
 .zst-knopf--neben {
 	background: transparent;
-	color: var(--zst-akzent, #0D64C2);
+	/* Rahmen in der Kundenfarbe, Schrift in einer lesbaren Fassung davon. */
+	color: var(--zst-akzent-text, #0D64C2);
 	box-shadow: inset 0 0 0 2px var(--zst-akzent, #0D64C2);
 }
 .zst-knopf--neben:hover,
 .zst-knopf--neben:focus-visible {
 	background: transparent;
-	color: var(--zst-akzent-dunkel, #0A4E99);
-	box-shadow: inset 0 0 0 2px var(--zst-akzent-dunkel, #0A4E99);
+	color: var(--zst-akzent-text, #0A4E99);
+	box-shadow: inset 0 0 0 3px var(--zst-akzent-dunkel, #0A4E99);
 }
 
+/*
+ * Textlinks laufen auf der TEXTFARBE, nicht auf der Akzentfarbe
+ * (Simone, 11.12.2026). Die Akzentfarbe ist bei manchen Kunden hell, etwa ein
+ * Gelb, und waere als Text auf Weiss nicht zu lesen. Erkennbar bleiben die
+ * Links durch die Unterstreichung.
+ */
 .zst-textknopf {
 	display: inline-block;
 	min-height: 44px;
 	padding: 6px 0;
 	border: 0;
 	background: none;
-	color: var(--zst-akzent, #0D64C2);
+	color: var(--zst-dunkel, #151618);
 	font: inherit;
 	text-decoration: underline;
 	cursor: pointer;
 }
-.zst-textknopf:hover { color: var(--zst-akzent-dunkel, #0A4E99); }
+.zst-textknopf:hover,
+.zst-textknopf:focus-visible { text-decoration-thickness: 2px; }
 
 .zst-fuss { margin-top: 14px; font-size: 14px; }
-.zst-fuss a { color: var(--zst-akzent, #0D64C2); }
+.zst-fuss a { color: var(--zst-dunkel, #151618); text-decoration: underline; }
+.zst-fuss a:hover { text-decoration-thickness: 2px; }
 
 /* Reiter der zweiten Ebene */
 .zst-reiter {

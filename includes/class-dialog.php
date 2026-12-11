@@ -124,12 +124,37 @@ class DSAPC_Dialog {
 		);
 
 		// Farben als CSS-Variablen, damit die Gestaltung aus den Einstellungen kommt.
+		$akzent = (string) DSAPC_Einstellungen::holen( 'akzent', '#0D64C2' );
+		$hover  = (string) DSAPC_Einstellungen::holen( 'akzent_dunkel', '#0A4E99' );
+		$dunkel = (string) DSAPC_Einstellungen::holen( 'dunkel', '#151618' );
+		$hell   = (string) DSAPC_Einstellungen::holen( 'hell', '#FFFFFF' );
+
+		/*
+		 * Zwei Farben werden berechnet, nicht eingestellt:
+		 *
+		 * --zst-auf-akzent  Schrift auf gefuellten Knoepfen. Bei einer hellen
+		 *                   Kundenfarbe muss sie dunkel sein, weiss auf Gelb
+		 *                   kann niemand lesen.
+		 * --zst-akzent-text Die Kundenfarbe als Textfarbe, so weit abgedunkelt,
+		 *                   dass sie auf dem Hintergrund lesbar bleibt.
+		 *
+		 * Gefunden am 11.12.2026 bei makler-viechtach.de, Hausfarbe #fbc31c:
+		 * Links in Gelb auf Weiss waren praktisch unsichtbar.
+		 */
+		$auf_akzent  = DSAPC_Farben::schrift_auf( $akzent, $dunkel );
+		$akzent_text = DSAPC_Farben::lesbar_auf( $akzent, $hell, $dunkel );
+		$hover_text  = DSAPC_Farben::schrift_auf( $hover, $dunkel );
+
 		$css = sprintf(
-			':root{--zst-akzent:%1$s;--zst-akzent-dunkel:%2$s;--zst-dunkel:%3$s;--zst-hell:%4$s;}',
-			esc_attr( DSAPC_Einstellungen::holen( 'akzent', '#0D64C2' ) ),
-			esc_attr( DSAPC_Einstellungen::holen( 'akzent_dunkel', '#0A4E99' ) ),
-			esc_attr( DSAPC_Einstellungen::holen( 'dunkel', '#151618' ) ),
-			esc_attr( DSAPC_Einstellungen::holen( 'hell', '#FFFFFF' ) )
+			':root{--zst-akzent:%1$s;--zst-akzent-dunkel:%2$s;--zst-dunkel:%3$s;--zst-hell:%4$s;'
+			. '--zst-auf-akzent:%5$s;--zst-auf-akzent-hover:%6$s;--zst-akzent-text:%7$s;}',
+			esc_attr( $akzent ),
+			esc_attr( $hover ),
+			esc_attr( $dunkel ),
+			esc_attr( $hell ),
+			esc_attr( $auf_akzent ),
+			esc_attr( $hover_text ),
+			esc_attr( $akzent_text )
 		);
 		wp_add_inline_style( 'dsapc', $css );
 	}

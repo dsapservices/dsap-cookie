@@ -158,6 +158,101 @@ class DSAPC_Farben {
 	}
 
 	/**
+	 * Zerlegt eine Hex-Farbe in ihre drei Anteile.
+	 *
+	 * @param string $hex Farbe.
+	 * @return int[]
+	 */
+	private static function anteile( $hex ) {
+		$k = strtolower( ltrim( (string) $hex, '#' ) );
+		if ( 3 === strlen( $k ) ) {
+			$k = $k[0] . $k[0] . $k[1] . $k[1] . $k[2] . $k[2];
+		}
+		if ( 6 !== strlen( $k ) || ! ctype_xdigit( $k ) ) {
+			return array( 0, 0, 0 );
+		}
+		return array(
+			hexdec( substr( $k, 0, 2 ) ),
+			hexdec( substr( $k, 2, 2 ) ),
+			hexdec( substr( $k, 4, 2 ) ),
+		);
+	}
+
+	/**
+	 * Leuchtkraft einer Farbe nach WCAG.
+	 *
+	 * @param string $hex Farbe.
+	 * @return float
+	 */
+	public static function leuchtkraft( $hex ) {
+		$summe = 0.0;
+		$gewicht = array( 0.2126, 0.7152, 0.0722 );
+		foreach ( self::anteile( $hex ) as $i => $wert ) {
+			$c = $wert / 255;
+			$c = ( $c <= 0.03928 ) ? ( $c / 12.92 ) : pow( ( $c + 0.055 ) / 1.055, 2.4 );
+			$summe += $gewicht[ $i ] * $c;
+		}
+		return $summe;
+	}
+
+	/**
+	 * Kontrastverhaeltnis zwischen zwei Farben, 1 bis 21.
+	 *
+	 * @param string $a Erste Farbe.
+	 * @param string $b Zweite Farbe.
+	 * @return float
+	 */
+	public static function kontrast( $a, $b ) {
+		$la = self::leuchtkraft( $a );
+		$lb = self::leuchtkraft( $b );
+		$hell = max( $la, $lb );
+		$dunkel = min( $la, $lb );
+		return ( $hell + 0.05 ) / ( $dunkel + 0.05 );
+	}
+
+	/**
+	 * Welche Schriftfarbe auf dieser Flaeche lesbar ist.
+	 *
+	 * ⛔ Ein gefuellter Knopf in einer hellen Kundenfarbe braucht dunkle Schrift.
+	 * Weisse Schrift auf Gelb ist unlesbar. Gefunden am 11.12.2026 bei
+	 * makler-viechtach.de, Hausfarbe #fbc31c.
+	 *
+	 * @param string $flaeche Hintergrundfarbe.
+	 * @param string $dunkel  Dunkle Schriftfarbe der Website.
+	 * @return string
+	 */
+	public static function schrift_auf( $flaeche, $dunkel = '#151618' ) {
+		return self::kontrast( $flaeche, '#ffffff' ) >= self::kontrast( $flaeche, $dunkel )
+			? '#ffffff'
+			: $dunkel;
+	}
+
+	/**
+	 * Macht eine Farbe so weit dunkler, bis sie als Text lesbar ist.
+	 *
+	 * Links in der Kundenfarbe sind schoen, aber nur solange man sie lesen kann.
+	 * Reicht selbst starkes Abdunkeln nicht, gewinnt die Lesbarkeit und es wird
+	 * die normale Textfarbe verwendet.
+	 *
+	 * @param string $farbe       Ausgangsfarbe.
+	 * @param string $hintergrund Hintergrund, auf dem der Text steht.
+	 * @param string $ersatz      Farbe, wenn nichts reicht.
+	 * @return string
+	 */
+	public static function lesbar_auf( $farbe, $hintergrund = '#ffffff', $ersatz = '#151618' ) {
+		if ( self::kontrast( $farbe, $hintergrund ) >= 4.5 ) {
+			return strtolower( $farbe );
+		}
+		for ( $p = 5; $p <= 65; $p += 5 ) {
+			$versuch = self::abdunkeln( $farbe, $p );
+			if ( self::kontrast( $versuch, $hintergrund ) >= 4.5 ) {
+				return $versuch;
+			}
+		}
+		return $ersatz;
+	}
+
+	/**
 	 * Dunkelt eine Farbe um einen Prozentsatz ab, fuer den Hover-Zustand.
 	 *
 	 * @param string $hex    Ausgangsfarbe.
