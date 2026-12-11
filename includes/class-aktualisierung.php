@@ -63,6 +63,22 @@ class DSAPC_Aktualisierung {
 		 * Aktualisierung verhindert, die sie ausliefern sollte
 		 * (Simone, 11.12.2026).
 		 */
+		/*
+		 * ⛔⛔ Solange am Plugin gearbeitet wird, gibt es KEINE Wartezeit.
+		 * Simone, 11.12.2026: "Wenn wir gerade an dem Plugin arbeiten, hat es
+		 * sich sofort zu aktualisieren."
+		 *
+		 * Jeder Aufruf im Backend raeumt beide Zwischenspeicher weg, damit eine
+		 * neue Fassung sofort auf der Plugin-Seite steht. Die Nachfrage bei
+		 * GitHub selbst wird in DSAPC_ENTWICKLUNG nur fuenf Minuten gehalten,
+		 * das haelt den Zugriffszaehler von GitHub bequem ein und fuehlt sich
+		 * trotzdem sofort an.
+		 */
+		if ( DSAPC_ENTWICKLUNG ) {
+			delete_site_transient( 'update_plugins' );
+			return;
+		}
+
 		$bildschirm = isset( $GLOBALS['pagenow'] ) ? $GLOBALS['pagenow'] : '';
 		if ( in_array( $bildschirm, array( 'plugins.php', 'update-core.php', 'options-general.php' ), true ) ) {
 			delete_transient( 'dsapc_release' );
@@ -159,9 +175,10 @@ class DSAPC_Aktualisierung {
 		);
 
 		self::merken( 'ok', $release['fassung'] );
-		// Zwei Stunden statt zwoelf: so taucht eine neue Fassung auch dann von
-		// selbst auf, wenn niemand auf "Erneut pruefen" drueckt.
-		set_transient( 'dsapc_release', $release, 2 * HOUR_IN_SECONDS );
+		// Im Entwicklungsbetrieb nur fuenf Minuten, sonst zwei Stunden. So
+		// taucht eine neue Fassung von selbst auf, ohne dass jemand auf
+		// "Erneut pruefen" drueckt.
+		set_transient( 'dsapc_release', $release, DSAPC_ENTWICKLUNG ? 5 * MINUTE_IN_SECONDS : 2 * HOUR_IN_SECONDS );
 		return $release;
 	}
 

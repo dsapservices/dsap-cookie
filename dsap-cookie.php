@@ -3,7 +3,7 @@
  * Plugin Name:       Cookie Banner
  * Plugin URI:        https://github.com/dsapservices/dsap-cookie
  * Description:       Einwilligungs-Hinweis nach DSGVO. Zwei Ebenen, vier Service-Gruppen, Sperre für eingebettete Inhalte, Nachweis in der Datenbank, Google Consent Mode v2. Aktualisiert sich selbst.
- * Version:           1.11.0
+ * Version:           1.12.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Digital Solutions for Analog Problems
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DSAPC_VERSION', '1.11.0' );
+define( 'DSAPC_VERSION', '1.12.0' );
 define( 'DSAPC_DATEI', __FILE__ );
 define( 'DSAPC_PFAD', plugin_dir_path( __FILE__ ) );
 define( 'DSAPC_URL', plugin_dir_url( __FILE__ ) );
@@ -43,6 +43,19 @@ define( 'DSAPC_REPO', 'dsapservices/dsap-cookie' );
  * Name auf "SOFORT" endet, überspringt die Wartezeit immer.
  */
 define( 'DSAPC_STAFFEL_TAGE', (int) apply_filters( 'dsapc_staffel_tage', 0 ) );
+
+/**
+ * Entwicklungsbetrieb: keine Wartezeit, keine Sperre, sofortige Aktualisierung.
+ *
+ * ⛔⛔ Simone, 11.12.2026: "Wenn wir gerade an dem Plugin arbeiten, hat es sich
+ * sofort zu aktualisieren." Solange das hier auf true steht, fragt jede Seite
+ * im Backend sofort nach und eine neue Fassung steht ohne Wartezeit bereit.
+ *
+ * Erst ausschalten, wenn das Plugin stabil läuft und auf allen Kundenseiten
+ * eingerichtet ist:
+ *   add_filter( 'dsapc_entwicklung', '__return_false' );
+ */
+define( 'DSAPC_ENTWICKLUNG', (bool) apply_filters( 'dsapc_entwicklung', true ) );
 define( 'DSAPC_EIGENE_HOSTS', array( 'moonlight.dsap.app', 'dsap.services', 'sandbox.dsap.services' ) );
 
 require_once DSAPC_PFAD . 'includes/class-dienste.php';
