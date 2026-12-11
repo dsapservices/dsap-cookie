@@ -3,7 +3,7 @@
  * Plugin Name:       Cookie Banner
  * Plugin URI:        https://github.com/dsapservices/dsap-cookie
  * Description:       Einwilligungs-Hinweis nach DSGVO. Zwei Ebenen, vier Service-Gruppen, Sperre für eingebettete Inhalte, Nachweis in der Datenbank, Google Consent Mode v2. Aktualisiert sich selbst.
- * Version:           1.18.0
+ * Version:           1.19.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Digital Solutions for Analog Problems
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DSAPC_VERSION', '1.18.0' );
+define( 'DSAPC_VERSION', '1.19.0' );
 define( 'DSAPC_DATEI', __FILE__ );
 define( 'DSAPC_PFAD', plugin_dir_path( __FILE__ ) );
 define( 'DSAPC_URL', plugin_dir_url( __FILE__ ) );

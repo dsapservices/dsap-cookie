@@ -105,6 +105,30 @@ class DSAPC_Einstellungen {
 	}
 
 	/**
+	 * Liest einen von Hand eingetippten Farbcode.
+	 *
+	 * Nimmt an, was Menschen tatsaechlich eintippen: mit oder ohne Raute,
+	 * in Gross- oder Kleinbuchstaben, als Kurzform mit drei Zeichen, mit
+	 * Leerzeichen davor oder dahinter.
+	 *
+	 * @param mixed $roh Eingetippter Wert.
+	 * @return string Farbcode in der Form #rrggbb, oder leer bei Unsinn.
+	 */
+	public static function farbe_lesen( $roh ) {
+		$wert = strtolower( trim( (string) $roh ) );
+		$wert = ltrim( $wert, '#' );
+		$wert = preg_replace( '/[^0-9a-f]/', '', $wert );
+
+		if ( 3 === strlen( $wert ) ) {
+			$wert = $wert[0] . $wert[0] . $wert[1] . $wert[1] . $wert[2] . $wert[2];
+		}
+		if ( 6 !== strlen( $wert ) ) {
+			return '';
+		}
+		return '#' . $wert;
+	}
+
+	/**
 	 * Prüft und bereinigt die Eingaben.
 	 *
 	 * @param mixed $eingabe Rohdaten aus dem Formular.
@@ -128,12 +152,15 @@ class DSAPC_Einstellungen {
 		}
 
 		foreach ( array( 'akzent', 'akzent_dunkel', 'dunkel', 'hell' ) as $farbe ) {
-			if ( isset( $eingabe[ $farbe ] ) ) {
-				$wert = sanitize_hex_color( $eingabe[ $farbe ] );
-				if ( $wert ) {
-					$neu[ $farbe ] = $wert;
-				}
+			if ( ! isset( $eingabe[ $farbe ] ) ) {
+				continue;
 			}
+			$wert = self::farbe_lesen( $eingabe[ $farbe ] );
+			if ( '' !== $wert ) {
+				$neu[ $farbe ] = $wert;
+			}
+			// Ist der Wert unbrauchbar, bleibt der bisherige stehen. Ein
+			// Tippfehler darf nicht die ganze Gestaltung zuruecksetzen.
 		}
 
 		if ( isset( $eingabe['logo'] ) ) {
@@ -276,17 +303,50 @@ class DSAPC_Einstellungen {
 						'hell'          => __( 'Hintergrund', 'dsap-cookie' ),
 					);
 					foreach ( $farben as $k => $label ) :
+						$feld = 'dsapc-farbe-' . $k;
 						?>
 						<tr>
-							<th scope="row"><?php echo esc_html( $label ); ?></th>
-							<td><input type="color" name="<?php echo esc_attr( $n . '[' . $k . ']' ); ?>" value="<?php echo esc_attr( $e[ $k ] ); ?>">
-								<code><?php echo esc_html( $e[ $k ] ); ?></code>
+							<th scope="row"><label for="<?php echo esc_attr( $feld ); ?>"><?php echo esc_html( $label ); ?></label></th>
+							<td>
+								<?php
+								/*
+								 * Zwei Felder, die sich gegenseitig nachziehen. Das Textfeld
+								 * ist das, was gespeichert wird, das Farbquadrat bedient es nur.
+								 *
+								 * ⛔ Vorher stand hier nur ein Farbquadrat und daneben der Wert
+								 * als grauer Text. Simone hat versucht, dort einen Farbcode
+								 * einzutippen, und nichts wurde gespeichert (11.12.2026).
+								 */
+								?>
+								<input type="color" value="<?php echo esc_attr( $e[ $k ] ); ?>"
+									data-dsapc-waehler="<?php echo esc_attr( $feld ); ?>"
+									aria-label="<?php esc_attr_e( 'Farbe auswählen', 'dsap-cookie' ); ?>"
+									style="vertical-align:middle;width:46px;height:34px;padding:2px">
+								<input type="text" id="<?php echo esc_attr( $feld ); ?>"
+									name="<?php echo esc_attr( $n . '[' . $k . ']' ); ?>"
+									value="<?php echo esc_attr( $e[ $k ] ); ?>"
+									class="code" size="10" maxlength="7"
+									placeholder="#rrggbb"
+									style="vertical-align:middle;text-transform:lowercase">
 								<?php if ( 'akzent_dunkel' === $k ) : ?>
-									<p class="description"><?php esc_html_e( 'Muss dunkler sein als die Akzentfarbe.', 'dsap-cookie' ); ?></p>
+									<p class="description"><?php esc_html_e( 'Muss dunkler sein als die Akzentfarbe. Farbcode von Hand eintragen oder das Quadrat benutzen, beides wird gespeichert.', 'dsap-cookie' ); ?></p>
 								<?php endif; ?>
 							</td>
 						</tr>
 					<?php endforeach; ?>
+					<script>
+					/* Farbquadrat und Textfeld gleichziehen, in beide Richtungen. */
+					document.querySelectorAll( '[data-dsapc-waehler]' ).forEach( function ( w ) {
+						var feld = document.getElementById( w.getAttribute( 'data-dsapc-waehler' ) );
+						if ( ! feld ) { return; }
+						w.addEventListener( 'input', function () { feld.value = w.value; } );
+						feld.addEventListener( 'input', function () {
+							var v = feld.value.trim();
+							if ( v.charAt( 0 ) !== '#' ) { v = '#' + v; }
+							if ( /^#[0-9a-fA-F]{6}$/.test( v ) ) { w.value = v; }
+						} );
+					} );
+					</script>
 					<tr>
 						<th scope="row"><?php esc_html_e( 'Logo', 'dsap-cookie' ); ?></th>
 						<td><input type="url" class="large-text" name="<?php echo esc_attr( $n ); ?>[logo]" value="<?php echo esc_attr( $e['logo'] ); ?>" placeholder="https://">
