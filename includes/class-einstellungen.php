@@ -15,6 +15,33 @@ class DSAPC_Einstellungen {
 	const OPTION = 'dsapc_einstellungen';
 
 	/**
+	 * Fuehrt eine Aktion aus und kehrt auf die saubere Adresse zurueck.
+	 *
+	 * ⛔⛔ Ohne diese Rueckkehr bleibt der Auftrag in der Adresszeile stehen,
+	 * zum Beispiel dsapc_farben=1. WordPress schickt nach dem Speichern eines
+	 * Formulars auf die zuletzt besuchte Adresse zurueck. Damit lief die
+	 * automatische Farbuebernahme ein zweites Mal und hat die von Hand
+	 * eingetragene Farbe wieder durch die globale ersetzt.
+	 *
+	 * Simone, 11.12.2026: "Wenn ich den globalen Farbcode manuell überschreibe,
+	 * dann hast du diesen Farbcode zu speichern und nicht wieder den globalen
+	 * zu nehmen."
+	 *
+	 * Dasselbe galt fuer den Dienste-Scan und den Aktualisieren-Knopf: Auch die
+	 * liefen beim Speichern ungewollt erneut.
+	 *
+	 * @param string $reiter Reiter, der danach offen sein soll.
+	 */
+	private static function zurueck( $reiter = '' ) {
+		$ziel = admin_url( 'options-general.php?page=dsap-cookie' );
+		if ( $reiter ) {
+			$ziel .= '#dsapc-' . $reiter;
+		}
+		wp_safe_redirect( $ziel );
+		exit;
+	}
+
+	/**
 	 * Hängt sich ins Backend ein.
 	 */
 	public static function start() {
@@ -215,7 +242,39 @@ class DSAPC_Einstellungen {
 				}
 				update_option( self::OPTION, $alle );
 			}
-			set_transient( 'dsapc_farbfund', $fund, 60 );
+			set_transient( 'dsapc_farbfund', $fund, 120 );
+			self::zurueck( 'aussehen' );
+		}
+
+		// Website prüfen und gefundene Dienste übernehmen.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['dsapc_scan'] ) && check_admin_referer( 'dsapc_scan' ) ) {
+			$scan = DSAPC_Dienste::scan();
+			$neu  = array();
+			if ( empty( $scan['fehler'] ) || ! empty( $scan['geprueft'] ) ) {
+				$neu = DSAPC_Dienste::uebernehmen( $scan );
+				if ( $neu ) {
+					// Nach dem Ankreuzen neu bewerten, sonst stimmt die Liste nicht.
+					$scan = DSAPC_Dienste::scan();
+				}
+			}
+			$scan['_neu'] = $neu;
+			set_transient( 'dsapc_scanergebnis', $scan, 120 );
+			self::zurueck( 'pruefung' );
+		}
+
+		// Sofort auf die neueste Fassung aktualisieren.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['dsapc_jetzt'] ) && check_admin_referer( 'dsapc_jetzt' ) ) {
+			set_transient( 'dsapc_jetztergebnis', DSAPC_Aktualisierung::selbst_aktualisieren(), 120 );
+			self::zurueck( 'technik' );
+		}
+
+		// Nur bei GitHub nachfragen, ohne zu installieren.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		if ( isset( $_GET['dsapc_pruefen'] ) && check_admin_referer( 'dsapc_pruefen' ) ) {
+			DSAPC_Aktualisierung::jetzt_pruefen();
+			self::zurueck( 'technik' );
 		}
 		$e       = wp_parse_args( (array) get_option( self::OPTION, array() ), self::standard() );
 		$seiten  = get_pages( array( 'post_status' => 'publish' ) );
@@ -516,24 +575,19 @@ class DSAPC_Einstellungen {
 				<?php esc_html_e( 'Geht die Startseite, alle Seiten aus den Menüs, Kontakt, Impressum, Datenschutz und den neuesten Beitrag durch und sieht nach, welche fremden Server dort wirklich etwas nachladen. Gefundene Dienste werden gleich angekreuzt, es muss niemand auswendig wissen, was eingebunden ist.', 'dsap-cookie' ); ?>
 			</p>
 			<?php
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET['dsapc_scan'] ) && check_admin_referer( 'dsapc_scan' ) ) {
-				$scan = DSAPC_Dienste::scan();
+			$scan = get_transient( 'dsapc_scanergebnis' );
+			if ( $scan ) {
+				delete_transient( 'dsapc_scanergebnis' );
+				$neu = isset( $scan['_neu'] ) ? $scan['_neu'] : array();
+				if ( $neu ) {
+					echo '<div class="notice notice-success inline"><p><strong>'
+						. esc_html__( 'Automatisch angekreuzt:', 'dsap-cookie' ) . '</strong> '
+						. esc_html( implode( ', ', $neu ) ) . '.</p></div>';
+				}
 
 				if ( ! empty( $scan['fehler'] ) && empty( $scan['geprueft'] ) ) {
 					echo '<div class="notice notice-error inline"><p>' . esc_html( $scan['fehler'] ) . '</p></div>';
 				} else {
-					$neu = DSAPC_Dienste::uebernehmen( $scan );
-					if ( $neu ) {
-						echo '<div class="notice notice-success inline"><p><strong>'
-							. esc_html__( 'Automatisch angekreuzt:', 'dsap-cookie' ) . '</strong> '
-							. esc_html( implode( ', ', $neu ) ) . '. '
-							. esc_html__( 'Die Seite einmal neu laden, dann stehen die Haken oben.', 'dsap-cookie' )
-							. '</p></div>';
-						// Nach dem Ankreuzen neu einlesen, sonst stimmt die Bewertung nicht.
-						$scan = DSAPC_Dienste::scan();
-					}
-
 					echo '<p class="description">'
 						. esc_html( sprintf( /* translators: %d: Anzahl geprüfter Seiten. */ __( 'Geprüfte Seiten: %d', 'dsap-cookie' ), count( $scan['geprueft'] ) ) )
 						. ' &ndash; ' . esc_html( implode( ', ', array_keys( $scan['geprueft'] ) ) ) . '</p>';
@@ -606,9 +660,13 @@ class DSAPC_Einstellungen {
 			<div class="dsapc-tafel" data-dsapc-tafel="technik">
 			<h2><?php esc_html_e( 'Selbstaktualisierung', 'dsap-cookie' ); ?></h2>
 			<?php
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET['dsapc_pruefen'] ) && check_admin_referer( 'dsapc_pruefen' ) ) {
-				DSAPC_Aktualisierung::jetzt_pruefen();
+			// Nichts mehr auszufuehren, die Auftraege wurden oben erledigt.
+			$jetztergebnis = get_transient( 'dsapc_jetztergebnis' );
+			if ( $jetztergebnis ) {
+				delete_transient( 'dsapc_jetztergebnis' );
+				$art = 'erfolg' === $jetztergebnis['lage'] ? 'success' : ( 'fehler' === $jetztergebnis['lage'] ? 'error' : 'warning' );
+				echo '<div class="notice notice-' . esc_attr( $art ) . ' inline"><p><strong>'
+					. esc_html( $jetztergebnis['text'] ) . '</strong></p></div>';
 			}
 
 			/*
@@ -616,17 +674,6 @@ class DSAPC_Einstellungen {
 			 * Simone, 11.12.2026: "Ich will eine Aktualisierung, die ich manuell
 			 * anstoßen kann, während wir an dem Plugin arbeiten."
 			 */
-			// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-			if ( isset( $_GET['dsapc_jetzt'] ) && check_admin_referer( 'dsapc_jetzt' ) ) {
-				$erg = DSAPC_Aktualisierung::selbst_aktualisieren();
-				$art = 'erfolg' === $erg['lage'] ? 'success' : ( 'fehler' === $erg['lage'] ? 'error' : 'warning' );
-				echo '<div class="notice notice-' . esc_attr( $art ) . ' inline"><p><strong>'
-					. esc_html( $erg['text'] ) . '</strong>';
-				if ( 'erfolg' === $erg['lage'] ) {
-					echo ' ' . esc_html__( 'Diese Seite einmal neu laden, dann steht die neue Fassung unten.', 'dsap-cookie' );
-				}
-				echo '</p></div>';
-			}
 			$jetztknopf = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_jetzt=1' ), 'dsapc_jetzt' );
 			?>
 			<p>
