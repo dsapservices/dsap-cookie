@@ -260,6 +260,81 @@ class DSAPC_Dienste {
 	}
 
 	/**
+	 * Sieht die eigene Startseite nach fremden Servern durch.
+	 *
+	 * Deckt den haeufigsten und gefaehrlichsten Fehler auf: Der Hinweis steht da,
+	 * fragt um Erlaubnis, haelt aber nichts zurueck, weil der betreffende Dienst
+	 * nicht angekreuzt ist. Am 11.12.2026 lud auf makler-viechtach.de der Google
+	 * Tag ungebremst, obwohl der Hinweis aktiv war.
+	 *
+	 * @return array<string,mixed> gefunden, gedeckt, ungedeckt, fehler
+	 */
+	public static function scan() {
+		$antwort = wp_remote_get(
+			add_query_arg( 'dsapc_scan', time(), home_url( '/' ) ),
+			array(
+				'timeout'   => 20,
+				'sslverify' => false,
+				'headers'   => array( 'User-Agent' => 'Mozilla/5.0 (compatible; CookieBannerScan/1.0)' ),
+			)
+		);
+
+		if ( is_wp_error( $antwort ) ) {
+			return array( 'fehler' => $antwort->get_error_message() );
+		}
+
+		$html = (string) wp_remote_retrieve_body( $antwort );
+		if ( '' === $html ) {
+			return array( 'fehler' => __( 'Die Startseite lieferte keinen Inhalt.', 'dsap-cookie' ) );
+		}
+
+		// Alle fremden Adressen aus src und href einsammeln.
+		$eigener = wp_parse_url( home_url(), PHP_URL_HOST );
+		preg_match_all( '#(?:src|href)\s*=\s*["\']https?://([^/"\']+)#i', $html, $treffer );
+
+		$fremde = array();
+		foreach ( array_unique( $treffer[1] ) as $host ) {
+			$host = strtolower( $host );
+			if ( $host === $eigener || false !== strpos( $host, $eigener ) ) {
+				continue;
+			}
+			// Reine Angaben ohne Datenabruf ueberspringen.
+			if ( in_array( $host, array( 'gmpg.org', 'www.w3.org', 'schema.org' ), true ) ) {
+				continue;
+			}
+			$fremde[] = $host;
+		}
+
+		$aktive   = self::aktive();
+		$gedeckt  = array();
+		$offen    = array();
+
+		foreach ( $fremde as $host ) {
+			$passt = '';
+			foreach ( self::katalog() as $id => $dienst ) {
+				foreach ( (array) ( isset( $dienst['hosts'] ) ? $dienst['hosts'] : array() ) as $muster ) {
+					if ( false !== stripos( $host, (string) preg_replace( '#/.*$#', '', $muster ) ) ) {
+						$passt = $id;
+						break 2;
+					}
+				}
+			}
+			if ( '' !== $passt && isset( $aktive[ $passt ] ) ) {
+				$gedeckt[ $host ] = $aktive[ $passt ]['name'];
+			} else {
+				$offen[ $host ] = $passt; // leer = im Katalog unbekannt
+			}
+		}
+
+		return array(
+			'gefunden'  => $fremde,
+			'gedeckt'   => $gedeckt,
+			'ungedeckt' => $offen,
+			'fehler'    => '',
+		);
+	}
+
+	/**
 	 * Text für den Drittland-Hinweis.
 	 *
 	 * @param string $art Kennung der Art.

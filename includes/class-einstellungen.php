@@ -340,6 +340,65 @@ class DSAPC_Einstellungen {
 			</form>
 
 			<hr>
+			<h2><?php esc_html_e( 'Prüfung der Seite', 'dsap-cookie' ); ?></h2>
+			<p class="description">
+				<?php esc_html_e( 'Holt die Startseite und sieht nach, welche fremden Server sie anspricht. Deckt den gefährlichsten Fehler auf, nämlich dass der Hinweis um Erlaubnis fragt, aber nichts zurückhält, weil ein Dienst nicht angekreuzt ist.', 'dsap-cookie' ); ?>
+			</p>
+			<?php
+			if ( isset( $_GET['dsapc_scan'] ) && check_admin_referer( 'dsapc_scan' ) ) {
+				$scan = DSAPC_Dienste::scan();
+				if ( ! empty( $scan['fehler'] ) ) {
+					echo '<div class="notice notice-error inline"><p>' . esc_html( $scan['fehler'] ) . '</p></div>';
+				} elseif ( empty( $scan['gefunden'] ) ) {
+					echo '<div class="notice notice-success inline"><p>'
+						. esc_html__( 'Die Startseite spricht keinen fremden Server an. So soll es vor der Einwilligung aussehen.', 'dsap-cookie' )
+						. '</p></div>';
+				} else {
+					if ( ! empty( $scan['ungedeckt'] ) ) {
+						echo '<div class="notice notice-error inline"><p><strong>'
+							. esc_html__( 'Diese Server werden angesprochen, ohne dass ein Dienst dafür angekreuzt ist:', 'dsap-cookie' )
+							. '</strong></p><ul style="list-style:disc;margin-left:22px">';
+						foreach ( $scan['ungedeckt'] as $host => $id ) {
+							echo '<li><code>' . esc_html( $host ) . '</code>';
+							if ( $id ) {
+								printf(
+									/* translators: %s: Name des Dienstes. */
+									' &rarr; ' . esc_html__( 'Dienst "%s" ankreuzen', 'dsap-cookie' ),
+									esc_html( DSAPC_Dienste::katalog()[ $id ]['name'] )
+								);
+							} else {
+								echo ' &rarr; ' . esc_html__( 'im Katalog nicht bekannt, muss ergänzt werden', 'dsap-cookie' );
+							}
+							echo '</li>';
+						}
+						echo '</ul></div>';
+					}
+					if ( ! empty( $scan['gedeckt'] ) ) {
+						echo '<div class="notice notice-success inline"><p><strong>'
+							. esc_html__( 'Richtig zugeordnet und gesperrt:', 'dsap-cookie' ) . '</strong> '
+							. esc_html( implode( ', ', array_unique( $scan['gedeckt'] ) ) ) . '</p></div>';
+					}
+				}
+			}
+			$scanknopf = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_scan=1' ), 'dsapc_scan' );
+			?>
+			<p><a href="<?php echo esc_url( $scanknopf ); ?>" class="button"><?php esc_html_e( 'Startseite jetzt prüfen', 'dsap-cookie' ); ?></a></p>
+
+			<?php $cs = DSAPC_Cache::status(); ?>
+			<?php if ( $cs['zeit'] ) : ?>
+				<p class="description">
+					<?php
+					printf(
+						/* translators: 1: Zeitpunkt, 2: Liste der Zwischenspeicher. */
+						esc_html__( 'Zwischenspeicher zuletzt geleert am %1$s: %2$s', 'dsap-cookie' ),
+						esc_html( wp_date( 'd.m.Y H:i', $cs['zeit'] ) ),
+						esc_html( $cs['was'] ? implode( ', ', $cs['was'] ) : __( 'keiner gefunden', 'dsap-cookie' ) )
+					);
+					?>
+				</p>
+			<?php endif; ?>
+
+			<hr>
 			<h2><?php esc_html_e( 'Selbstaktualisierung', 'dsap-cookie' ); ?></h2>
 			<?php
 			if ( isset( $_GET['dsapc_pruefen'] ) && check_admin_referer( 'dsapc_pruefen' ) ) {

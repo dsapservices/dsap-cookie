@@ -3,7 +3,7 @@
  * Plugin Name:       Cookie Banner
  * Plugin URI:        https://github.com/dsapservices/dsap-cookie
  * Description:       Einwilligungs-Hinweis nach DSGVO. Zwei Ebenen, vier Service-Gruppen, Sperre für eingebettete Inhalte, Nachweis in der Datenbank, Google Consent Mode v2. Aktualisiert sich selbst.
- * Version:           1.3.0
+ * Version:           1.4.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            Digital Solutions for Analog Problems
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'DSAPC_VERSION', '1.3.0' );
+define( 'DSAPC_VERSION', '1.4.0' );
 define( 'DSAPC_DATEI', __FILE__ );
 define( 'DSAPC_PFAD', plugin_dir_path( __FILE__ ) );
 define( 'DSAPC_URL', plugin_dir_url( __FILE__ ) );
@@ -43,6 +43,7 @@ require_once DSAPC_PFAD . 'includes/class-nachweis.php';
 require_once DSAPC_PFAD . 'includes/class-dialog.php';
 require_once DSAPC_PFAD . 'includes/class-blocker.php';
 require_once DSAPC_PFAD . 'includes/class-aktualisierung.php';
+require_once DSAPC_PFAD . 'includes/class-cache.php';
 
 /**
  * Startet alle Bestandteile.
@@ -53,6 +54,7 @@ function dsapc_start() {
 	DSAPC_Dialog::start();
 	DSAPC_Blocker::start();
 	DSAPC_Aktualisierung::start();
+	DSAPC_Cache::start();
 }
 add_action( 'plugins_loaded', 'dsapc_start' );
 
@@ -74,6 +76,9 @@ function dsapc_aktivieren() {
 	if ( false === get_option( 'dsapc_einstellungen' ) ) {
 		add_option( 'dsapc_einstellungen', DSAPC_Einstellungen::standard() );
 	}
+
+	// Sonst liefert ein Seiten-Zwischenspeicher weiter die Fassung ohne Hinweis aus.
+	DSAPC_Cache::leeren();
 }
 register_activation_hook( __FILE__, 'dsapc_aktivieren' );
 
