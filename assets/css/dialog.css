@@ -74,14 +74,33 @@
 }
 .zst-ebene[hidden] { display: none; }
 
-/* Nur dieser Teil scrollt. Alles andere bleibt stehen. */
+/*
+ * Nur dieser Teil scrollt. Alles andere bleibt stehen.
+ *
+ * Damit man SIEHT, dass es weitergeht (Simone, 11.12.2026: "Wie kann man
+ * sehen, dass der Text scrollbar ist?"), liegen oben und unten weiche
+ * Schatten. Sie erscheinen nur, solange in diese Richtung noch Text kommt,
+ * und verschwinden am Anfang und am Ende von selbst.
+ *
+ * Das geht ohne JavaScript: Die beiden Verlaeufe mit "local" scrollen mit dem
+ * Inhalt und decken den jeweiligen Schatten ab, sobald man am Rand ist.
+ */
 .zst-text {
 	flex: 1 1 auto;
 	min-height: 0;
 	overflow-y: auto;
 	-webkit-overflow-scrolling: touch;
 	overscroll-behavior: contain;
+	scrollbar-width: thin;
+	background:
+		linear-gradient(var(--zst-hell, #fff) 40%, rgba(255, 255, 255, 0)) top / 100% 34px no-repeat local,
+		linear-gradient(rgba(255, 255, 255, 0), var(--zst-hell, #fff) 60%) bottom / 100% 34px no-repeat local,
+		linear-gradient(to bottom, rgba(0, 0, 0, .13), rgba(0, 0, 0, 0)) top / 100% 18px no-repeat scroll,
+		linear-gradient(to top, rgba(0, 0, 0, .13), rgba(0, 0, 0, 0)) bottom / 100% 18px no-repeat scroll;
 }
+
+/* Sichtbare Trennlinie zwischen Text und Knoepfen. */
+.zst-knopfreihe { border-top: 1px solid rgba(0, 0, 0, .12); padding-top: 14px; }
 
 /* Knoepfe, Textknopf und Fusszeile schrumpfen nie weg. */
 .zst-knopfreihe,
