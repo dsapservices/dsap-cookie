@@ -30,6 +30,75 @@ class DSAPC_Aktualisierung {
 		add_filter( 'plugins_api', array( __CLASS__, 'auskunft' ), 10, 3 );
 		add_filter( 'upgrader_source_selection', array( __CLASS__, 'ordner_richten' ), 10, 4 );
 		add_action( 'admin_init', array( __CLASS__, 'nachfragen_anstossen' ) );
+
+		// Eigene Zeitsteuerung, damit die Aktualisierung von selbst eingespielt
+		// wird und nicht erst beim naechsten Durchlauf von WordPress.
+		add_filter( 'cron_schedules', array( __CLASS__, 'takt' ) );
+		add_action( 'dsapc_selbst_aktualisieren', array( __CLASS__, 'selbst_aktualisieren' ) );
+		if ( ! wp_next_scheduled( 'dsapc_selbst_aktualisieren' ) ) {
+			wp_schedule_event( time() + 60, 'dsapc_stuendlich', 'dsapc_selbst_aktualisieren' );
+		}
+	}
+
+	/**
+	 * Ergaenzt einen stuendlichen Takt.
+	 *
+	 * @param array $takte Vorhandene Takte.
+	 * @return array
+	 */
+	public static function takt( $takte ) {
+		$takte['dsapc_stuendlich'] = array(
+			'interval' => HOUR_IN_SECONDS,
+			'display'  => __( 'Stündlich (Cookie Banner)', 'dsap-cookie' ),
+		);
+		return $takte;
+	}
+
+	/**
+	 * Holt und installiert eine neue Fassung von selbst.
+	 *
+	 * ⛔⛔ Simone, 11.12.2026: Das Plugin soll **einmal je Kunde** hochgeladen
+	 * werden und danach nie wieder. WordPress aktualisiert Plugins zwar von
+	 * selbst, prueft dafuer aber nur zweimal taeglich. Bis zu zwoelf Stunden
+	 * Verzoegerung sind zu viel, solange am Plugin gearbeitet wird.
+	 *
+	 * Diese Aufgabe laeuft stuendlich, fragt bei GitHub nach und spielt eine
+	 * neue Fassung sofort ein. Ohne Anmeldung, ohne Klick, ohne Upload.
+	 */
+	public static function selbst_aktualisieren() {
+		$release = self::jetzt_pruefen();
+		if ( empty( $release['fassung'] ) || empty( $release['paket'] ) ) {
+			return;
+		}
+		if ( ! version_compare( $release['fassung'], DSAPC_VERSION, '>' ) ) {
+			return;
+		}
+		if ( ! self::freigegeben( $release ) ) {
+			return;
+		}
+
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/misc.php';
+		require_once ABSPATH . 'wp-admin/includes/plugin.php';
+		require_once ABSPATH . 'wp-admin/includes/class-wp-upgrader.php';
+
+		// Die Aktualisierungsliste muss gefuellt sein, sonst findet der
+		// Aktualisierer nichts zum Einspielen.
+		wp_update_plugins();
+
+		$aktualisierer = new Plugin_Upgrader( new Automatic_Upgrader_Skin() );
+		$ergebnis      = $aktualisierer->upgrade( plugin_basename( DSAPC_DATEI ) );
+
+		update_option(
+			'dsapc_letzte_selbstaktualisierung',
+			array(
+				'zeit'    => time(),
+				'von'     => DSAPC_VERSION,
+				'auf'     => $release['fassung'],
+				'erfolg'  => ( true === $ergebnis ),
+			),
+			false
+		);
 	}
 
 	/**
