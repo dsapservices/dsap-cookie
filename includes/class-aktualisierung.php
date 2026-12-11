@@ -53,14 +53,23 @@ class DSAPC_Aktualisierung {
 			)
 		);
 
-		if ( is_wp_error( $antwort ) || 200 !== (int) wp_remote_retrieve_response_code( $antwort ) ) {
+		if ( is_wp_error( $antwort ) ) {
 			// Fehlschlag nur kurz merken, damit es sich von selbst erholt.
+			self::merken( 'fehler', $antwort->get_error_message() );
+			set_transient( 'dsapc_release', array(), HOUR_IN_SECONDS );
+			return array();
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $antwort );
+		if ( 200 !== $code ) {
+			self::merken( 'fehler', sprintf( 'GitHub antwortete mit %d', $code ) );
 			set_transient( 'dsapc_release', array(), HOUR_IN_SECONDS );
 			return array();
 		}
 
 		$daten = json_decode( wp_remote_retrieve_body( $antwort ), true );
 		if ( ! is_array( $daten ) || empty( $daten['tag_name'] ) ) {
+			self::merken( 'fehler', 'Antwort von GitHub nicht lesbar' );
 			set_transient( 'dsapc_release', array(), HOUR_IN_SECONDS );
 			return array();
 		}
@@ -86,8 +95,58 @@ class DSAPC_Aktualisierung {
 			'beschreibung'  => isset( $daten['body'] ) ? (string) $daten['body'] : '',
 		);
 
+		self::merken( 'ok', $release['fassung'] );
 		set_transient( 'dsapc_release', $release, 12 * HOUR_IN_SECONDS );
 		return $release;
+	}
+
+	/**
+	 * Haelt fest, wann zuletzt geprueft wurde und was dabei herauskam.
+	 *
+	 * Ohne diese Anzeige scheitert die Selbstaktualisierung lautlos, etwa wenn
+	 * der Server keine Verbindung nach aussen zulaesst. Dann stuende auf der
+	 * Website Monate spaeter noch eine alte Fassung, ohne dass es jemand merkt.
+	 *
+	 * @param string $lage    ok oder fehler.
+	 * @param string $hinweis Gefundene Fassung oder Fehlertext.
+	 */
+	private static function merken( $lage, $hinweis ) {
+		update_option(
+			'dsapc_letzte_pruefung',
+			array(
+				'zeit'    => time(),
+				'lage'    => $lage,
+				'hinweis' => (string) $hinweis,
+			),
+			false
+		);
+	}
+
+	/**
+	 * Lage der Selbstaktualisierung, für die Anzeige in den Einstellungen.
+	 *
+	 * @return array<string,mixed>
+	 */
+	public static function status() {
+		$letzte = get_option( 'dsapc_letzte_pruefung', array() );
+		return array(
+			'zeit'      => isset( $letzte['zeit'] ) ? (int) $letzte['zeit'] : 0,
+			'lage'      => isset( $letzte['lage'] ) ? $letzte['lage'] : 'unbekannt',
+			'hinweis'   => isset( $letzte['hinweis'] ) ? $letzte['hinweis'] : '',
+			'installiert' => DSAPC_VERSION,
+			'automatik' => in_array( plugin_basename( DSAPC_DATEI ), (array) get_site_option( 'auto_update_plugins', array() ), true ),
+			'eigene'    => self::eigene_seite(),
+			'staffel'   => DSAPC_STAFFEL_TAGE,
+		);
+	}
+
+	/**
+	 * Erzwingt eine sofortige Nachfrage bei GitHub.
+	 */
+	public static function jetzt_pruefen() {
+		delete_transient( 'dsapc_release' );
+		delete_site_transient( 'update_plugins' );
+		return self::release();
 	}
 
 	/**

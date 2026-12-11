@@ -340,6 +340,86 @@ class DSAPC_Einstellungen {
 			</form>
 
 			<hr>
+			<h2><?php esc_html_e( 'Selbstaktualisierung', 'dsap-cookie' ); ?></h2>
+			<?php
+			if ( isset( $_GET['dsapc_pruefen'] ) && check_admin_referer( 'dsapc_pruefen' ) ) {
+				DSAPC_Aktualisierung::jetzt_pruefen();
+			}
+			$st     = DSAPC_Aktualisierung::status();
+			$knopf  = wp_nonce_url( admin_url( 'options-general.php?page=dsap-cookie&dsapc_pruefen=1' ), 'dsapc_pruefen' );
+			$ok     = 'ok' === $st['lage'];
+			$nie    = 0 === $st['zeit'];
+			?>
+			<table class="form-table" role="presentation">
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Verbindung zu GitHub', 'dsap-cookie' ); ?></th>
+					<td>
+						<?php if ( $nie ) : ?>
+							<span style="color:#996800">&#9679; <?php esc_html_e( 'noch nie geprüft', 'dsap-cookie' ); ?></span>
+							<p class="description"><?php esc_html_e( 'Einmal auf "Jetzt prüfen" klicken. Danach läuft es von selbst, zweimal täglich.', 'dsap-cookie' ); ?></p>
+						<?php elseif ( $ok ) : ?>
+							<span style="color:#007017">&#9679; <?php esc_html_e( 'erreichbar', 'dsap-cookie' ); ?></span>
+							<p class="description">
+								<?php
+								printf(
+									/* translators: 1: Zeitpunkt, 2: gefundene Fassungsnummer. */
+									esc_html__( 'Zuletzt geprüft am %1$s. Neueste Fassung auf GitHub: %2$s', 'dsap-cookie' ),
+									esc_html( wp_date( 'd.m.Y H:i', $st['zeit'] ) ),
+									esc_html( $st['hinweis'] )
+								);
+								?>
+							</p>
+						<?php else : ?>
+							<span style="color:#b32d2e">&#9679; <strong><?php esc_html_e( 'nicht erreichbar', 'dsap-cookie' ); ?></strong></span>
+							<p class="description">
+								<?php
+								printf(
+									/* translators: 1: Zeitpunkt, 2: Fehlertext. */
+									esc_html__( 'Letzter Versuch am %1$s: %2$s', 'dsap-cookie' ),
+									esc_html( wp_date( 'd.m.Y H:i', $st['zeit'] ) ),
+									esc_html( $st['hinweis'] )
+								);
+								?>
+								<br><strong><?php esc_html_e( 'Solange das hier rot steht, kommt keine Aktualisierung auf dieser Website an.', 'dsap-cookie' ); ?></strong>
+								<?php esc_html_e( 'Meist sperrt der Server ausgehende Verbindungen. Beim Hoster nachfragen, ob api.github.com freigegeben werden kann.', 'dsap-cookie' ); ?>
+							</p>
+						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Installierte Fassung', 'dsap-cookie' ); ?></th>
+					<td><code><?php echo esc_html( $st['installiert'] ); ?></code></td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Automatik', 'dsap-cookie' ); ?></th>
+					<td>
+						<?php if ( $st['automatik'] ) : ?>
+							<span style="color:#007017">&#9679; <?php esc_html_e( 'eingeschaltet, es muss sich niemand anmelden', 'dsap-cookie' ); ?></span>
+						<?php else : ?>
+							<span style="color:#b32d2e">&#9679; <?php esc_html_e( 'ausgeschaltet, Aktualisierungen müssten von Hand bestätigt werden', 'dsap-cookie' ); ?></span>
+						<?php endif; ?>
+					</td>
+				</tr>
+				<tr>
+					<th scope="row"><?php esc_html_e( 'Auslieferung', 'dsap-cookie' ); ?></th>
+					<td>
+						<?php if ( $st['eigene'] ) : ?>
+							<?php esc_html_e( 'Eigene Website, bekommt jede Fassung sofort.', 'dsap-cookie' ); ?>
+						<?php else : ?>
+							<?php
+							printf(
+								/* translators: %d: Anzahl der Tage. */
+								esc_html__( 'Kundenwebsite, bekommt eine neue Fassung %d Tage nach der Veröffentlichung.', 'dsap-cookie' ),
+								(int) $st['staffel']
+							);
+							?>
+						<?php endif; ?>
+					</td>
+				</tr>
+			</table>
+			<p><a href="<?php echo esc_url( $knopf ); ?>" class="button"><?php esc_html_e( 'Jetzt prüfen', 'dsap-cookie' ); ?></a></p>
+
+			<hr>
 			<h2><?php esc_html_e( 'Nachweis', 'dsap-cookie' ); ?></h2>
 			<p>
 				<?php
